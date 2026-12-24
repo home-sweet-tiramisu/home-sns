@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>home-sns 画面の確認</title>
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+<script type="module">
+  // 画面の見た目を確かめるページ。fetch を ui-fixture.json の答えに差し替える。外へは出ていかない。
+  const fx = await (await fetch('./ui-fixture.json')).json();
+  const html = await (await fetch('../index.html')).text();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  document.body.innerHTML = doc.body.innerHTML;
+
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  window.__requests = [];
+  window.fetch = async (url, init = {}) => {
+    const u = new URL(url);
+    const path = decodeURIComponent(u.pathname) + u.search;
+    const raw = init.headers?.Accept === 'application/vnd.github.raw+json';
+    window.__requests.push(`${init.method || 'GET'} ${path}`);
+    const hit = fx.responses[`${raw ? 'RAW ' : ''}${path}`];
+    if (!hit || (init.method && init.method !== 'GET')) return new Response('{"message":"preview"}', { status: 500 });
+    return new Response(b64(hit.body), { status: hit.status });
+  };
+  localStorage.setItem('home-sns-token', 'preview');
+  const dbg = document.createElement('pre');
+  dbg.id = 'debug';
+  document.body.append(dbg);
+  const note = (s) => (dbg.textContent += `${s}\n`);
+  addEventListener('error', (e) => note(`error ${e.message}`));
+  addEventListener('unhandledrejection', (e) => note(`rejection ${e.reason?.stack || e.reason}`));
+  const origError = console.error;
+  console.error = (...a) => { note(`console.error ${a.map((x) => x?.stack || x).join(' ')}`); origError(...a); };
+  setTimeout(() => note(`requests ${window.__requests.length}: ${window.__requests.slice(0, 4).join(' | ')}`), 3000);
+
+  const { CONFIG } = await import('../config.js');
+  CONFIG.users.splice(0, CONFIG.users.length, ...fx.users);
+  await import('../src/app.js');
+
+  // 写真を縮める処理もここで確かめる
+  const { resizeToJpeg } = await import('../src/image.js');
+  const c = document.createElement('canvas');
+  c.width = 4032; c.height = 3024;
+  c.getContext('2d').fillRect(0, 0, 10, 10);
+  const file = await new Promise((r) => c.toBlob(r, 'image/png'));
+  const jpg = await resizeToJpeg(file, CONFIG.photo);
+  const bmp = await createImageBitmap(new Blob([jpg], { type: 'image/jpeg' }));
+  document.title = `resize ${bmp.width}x${bmp.height} jpeg=${jpg[0] === 0xff && jpg[1] === 0xd8}`;
+</script>
+</body>
+</html>

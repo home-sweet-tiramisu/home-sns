@@ -1,0 +1,48 @@
+// 画面の見た目を手元で確かめるための材料を作る。
+// node test/make-ui-fixture.mjs 写真1.jpg 写真2.jpg
+// テスト用の GitHub のまねに記事・返信・写真を置き、GET の答えを test/ui-fixture.json に書き出す。
+// test/ui.html はこの答えだけを返す fetch に差し替えて app.js を動かす。api.github.com には出ていかない。
+import { readFileSync, writeFileSync } from 'node:fs';
+import { CONFIG } from '../config.js';
+import { createGitHub } from '../src/github.js';
+import { listFiles, publish, remove } from '../src/repo.js';
+import { createFakeGitHub } from './fake-github.mjs';
+
+const ME = 'corgi-dog-dog';
+const HER = 'kanojo-test';
+const cfg = { ...CONFIG, users: [{ login: ME, color: CONFIG.users[0].color }, { login: HER, color: CONFIG.users[1].color }] };
+const photos = process.argv.slice(2).map((p) => new Uint8Array(readFileSync(p)));
+
+const fake = createFakeGitHub({ tokens: { preview: ME, her: HER } });
+const me = createGitHub({ token: 'preview', owner: cfg.repo.owner, repo: cfg.repo.name, fetch: fake.fetch });
+const her = createGitHub({ token: 'her', owner: cfg.repo.owner, repo: cfg.repo.name, fetch: fake.fetch });
+
+let t = Date.UTC(2026, 11, 20, 1, 0, 0);
+const at = (min) => new Date((t += min * 60000));
+
+const a = await publish(me, cfg, { login: ME, body: '朝ごはんを作った。\n2行目です。', photos: photos.slice(0, 1), now: at(0) });
+const b = await publish(her, cfg, { login: HER, body: '写真2枚', photos: photos.slice(0, 2), now: at(60) });
+const r1 = await publish(her, cfg, { login: HER, body: 'おいしそう', replyTo: { id: a.id, rootId: a.id }, now: at(60) });
+await publish(me, cfg, { login: ME, body: 'ありがとう（返信への返信）', replyTo: { id: r1.id, rootId: a.id }, now: at(5) });
+const c = await publish(me, cfg, { login: ME, body: '消される記事', now: at(10) });
+await publish(her, cfg, { login: HER, body: '消された記事への返信', replyTo: { id: c.id, rootId: c.id }, now: at(10) });
+const { files } = await listFiles(me, cfg.repo);
+await remove(me, cfg, { login: ME, target: files.find((f) => f.id === c.id && f.kind === 'post'), files });
+for (let i = 0; i < 40; i++) await publish(i % 2 ? her : me, cfg, { login: i % 2 ? HER : ME, body: `古い記事 ${i}`, now: new Date(Date.UTC(2026, 10, 1 + (i % 28), i % 24, 0, 0)) });
+
+// GET の答えを集める
+const out = {};
+const record = async (path, accept) => {
+  const res = await fake.fetch(`https://api.github.com${path}`, { headers: { Authorization: 'Bearer preview', Accept: accept } });
+  const buf = Buffer.from(await res.arrayBuffer());
+  out[`${accept === 'application/vnd.github.raw+json' ? 'RAW ' : ''}${path}`] = { status: res.status, body: buf.toString('base64') };
+};
+const base = `/repos/${cfg.repo.owner}/${cfg.repo.name}/git`;
+await record('/user');
+await record(`${base}/trees/main`);
+const root = JSON.parse(Buffer.from(out[`${base}/trees/main`].body, 'base64'));
+const dir = root.tree.find((e) => e.path === cfg.repo.dir);
+await record(`${base}/trees/${dir.sha}?recursive=1`);
+for (const f of (await listFiles(me, cfg.repo)).files) await record(`${base}/blobs/${f.sha}`, 'application/vnd.github.raw+json');
+writeFileSync(new URL('./ui-fixture.json', import.meta.url), JSON.stringify({ users: cfg.users, responses: out }));
+console.log(`test/ui-fixture.json: ${Object.keys(out).length} 件`);
