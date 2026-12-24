@@ -2,6 +2,10 @@
 
 2人が日々のことを投稿し合うスマホ向けのアプリ。ホーム画面に追加して使うWebアプリ、つまりPWAである。記事・返信・写真は、非公開のリポジトリ`home-sweet-tiramisu/home-sweet-home`の`記事/`にファイルとして置く。
 
+アプリのURLは https://home-sweet-tiramisu.github.io/home-sns/
+
+コードは公開リポジトリ https://github.com/home-sweet-tiramisu/home-sns にあり、GitHub Pagesで`main`の根から配っている
+
 できること：
 
 - 本文と写真4枚までを記事として送る
@@ -35,7 +39,7 @@
 
 ## 2. ホーム画面に追加する
 
-1. iPhoneのSafariでアプリのURLを開く
+1. iPhoneのSafariで https://home-sweet-tiramisu.github.io/home-sns/ を開く
 2. 下の共有ボタンを押し、「ホーム画面に追加」を選ぶ
 3. ホーム画面のhome-snsのアイコンから開く。全画面で開く
 4. 1で写したトークンを貼り、「保存する」を押す
@@ -131,7 +135,7 @@ node test/ui-check.mjs /tmp/home-sns.png             # Chromeで開いて数え�
 
 ## 6. 配る
 
-GitHub Pagesで配る。リポジトリを組織と`corgi-dog-dog`のどちらに置くかは、まだ決めていない。置いたリポジトリのSettings → Pagesで、`main`の枝のいちばん上のフォルダから配るよう設定する。`test/`と`tools/`も一緒に配られるが、トークンも記事も入っていない。
+組織`home-sweet-tiramisu`の公開リポジトリ`home-sns`から、GitHub Pagesで`main`の枝のいちばん上のフォルダを配っている。`main`にpushすると配り直される。`test/`と`tools/`も一緒に配られるが、トークンも記事も入っていない。
 
 コードを直して配り直すと、次にアプリを開いたときに新しい画面になる。`sw.js`の`FILES`にファイルを足したり消したりしたときは、`sw.js`の`VERSION`を上げる。
 
