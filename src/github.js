@@ -23,7 +23,7 @@ export class ApiError extends Error {
 }
 
 export class ConflictError extends ApiError {
-  constructor(message = '他の人の書き込みと重なりました') {
+  constructor(message = '送信できませんでした。もう一度送ってください。') {
     super(409, message);
     this.name = 'ConflictError';
   }

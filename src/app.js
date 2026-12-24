@@ -247,8 +247,13 @@ function openCompose(replyTo = null) {
   $('#compose-body').value = '';
   $('#compose-error').textContent = '';
   $('#compose-send').disabled = false;
+  $('#compose-send').textContent = sendLabel();
   renderComposePhotos();
   $('#compose').showModal();
+}
+
+function sendLabel() {
+  return state.compose?.replyTo ? '返信する' : '投稿する';
 }
 
 function renderComposePhotos() {
@@ -289,13 +294,10 @@ async function send(ev) {
   }
   const btn = $('#compose-send');
   btn.disabled = true;
+  btn.textContent = '送信しています...';
   try {
     const photos = [];
-    for (let i = 0; i < c.photos.length; i++) {
-      btn.textContent = `写真を縮めています ${i + 1}/${c.photos.length}`;
-      photos.push(await resizeToJpeg(c.photos[i], CONFIG.photo));
-    }
-    btn.textContent = '送っています…';
+    for (const f of c.photos) photos.push(await resizeToJpeg(f, CONFIG.photo));
     await publish(state.gh, CONFIG, { login: state.me.login, body, photos, replyTo: c.replyTo });
     $('#compose').close();
     await refresh();
@@ -308,7 +310,7 @@ async function send(ev) {
     }
   } finally {
     btn.disabled = false;
-    btn.textContent = '送る';
+    btn.textContent = sendLabel();
   }
 }
 
