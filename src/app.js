@@ -509,7 +509,22 @@ function wire() {
   }, { rootMargin: '400px' }).observe($('#sentinel'));
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('service worker', e));
+    const sw = navigator.serviceWorker;
+    // sw.js 自体も HTTP キャッシュを通さずに確かめる
+    sw.register('./sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('service worker', e));
+    // 新しい service worker に替わったら、1回だけ読み直す。初めて入ったとき（もとの controller がない）は読み直さない
+    const hadController = !!sw.controller;
+    let reloading = false;
+    sw.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return;
+      reloading = true;
+      location.reload();
+    });
+    // 今の版を画面に出す
+    sw.addEventListener('message', (ev) => {
+      if (ev.data?.type === 'version') for (const n of document.querySelectorAll('.app-version')) n.textContent = `バージョン：${ev.data.version}`;
+    });
+    sw.ready.then((r) => (sw.controller || r.active)?.postMessage({ type: 'version' })).catch(() => {});
   }
 }
 

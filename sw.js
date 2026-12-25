@@ -1,8 +1,9 @@
 // アプリの画面とコードを端末にとっておき、電波が弱くても画面が開くようにする。
 // api.github.com への呼び出しには手を出さない（記事・写真・トークンはここを通さない）。
-// ネットから先に取るので、直したコードは次に開いたときに出る。FILES を足したり消したりしたら VERSION を上げる。
+// ネットから先に取り、そのときブラウザのHTTPキャッシュを使わずサーバーに確かめる。GitHub Pages は max-age=600 を返すため。
+// 配り直すたびに VERSION を上げる。上げると service worker が替わり、開いている画面は1回だけ読み直される。
 
-const VERSION = 'v6';
+const VERSION = 'v7';
 const SHELL = `home-sns-shell-${VERSION}`;
 const FILES = [
   './',
@@ -25,7 +26,8 @@ const FILES = [
 ];
 
 self.addEventListener('install', (ev) => {
-  ev.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // HTTPキャッシュの古いファイルをとっておかないよう、サーバーから取り直す
+  ev.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (ev) => {
@@ -41,8 +43,12 @@ self.addEventListener('activate', (ev) => {
 self.addEventListener('fetch', (ev) => {
   const url = new URL(ev.request.url);
   if (ev.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // 画面の読み込み（navigate）の Request は、そのまま中身を替えて作り直せないので、URL から作る
+  const req = ev.request.mode === 'navigate'
+    ? new Request(ev.request.url, { cache: 'no-cache', credentials: 'same-origin' })
+    : new Request(ev.request, { cache: 'no-cache' });
   ev.respondWith(
-    fetch(ev.request)
+    fetch(req)
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
@@ -52,4 +58,9 @@ self.addEventListener('fetch', (ev) => {
       })
       .catch(() => caches.match(ev.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html'))),
   );
+});
+
+// 画面に今の版を出せるよう、聞かれたら答える
+self.addEventListener('message', (ev) => {
+  if (ev.data?.type === 'version') ev.source?.postMessage({ type: 'version', version: VERSION });
 });

@@ -116,3 +116,15 @@ test('エラーとトーストの文は句点で終える', () => {
     }
   }
 });
+
+test('配り直したら新しい画面になる：HTTPキャッシュを通さず、替わったら1回だけ読み直す', () => {
+  const sw = read('sw.js');
+  const app = read('src/app.js');
+  assert.match(sw, /cache: 'no-cache'/);
+  assert.match(sw, /cache: 'reload'/, 'install でもサーバーから取り直す');
+  assert.match(sw, /mode === 'navigate'/, '画面の読み込みは URL から Request を作る');
+  assert.match(app, /register\('\.\/sw\.js', \{ updateViaCache: 'none' \}\)/);
+  assert.match(app, /controllerchange[\s\S]*if \(!hadController \|\| reloading\) return;[\s\S]*reloading = true;[\s\S]*location\.reload\(\)/);
+  assert.match(sw, /const VERSION = 'v\d+';/);
+  assert.match(html, /class="app-version/);
+});

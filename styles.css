@@ -249,3 +249,5 @@ dialog::backdrop { background: var(--backdrop); }
   .action-sheet[open] { animation: rise 0.18s ease-out; }
   @keyframes rise { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 }
+
+.app-version { font-size: 0.75rem; margin: 24px 0 0; }
