@@ -148,3 +148,11 @@ test('アイコンは全部、同じ枠・同じ線の太さ・文字の色で�
   for (const [, src] of js) for (const m of src.matchAll(/iconSvg\('([a-z]+)'\)/g)) assert.ok(ICON_NAMES.includes(m[1]), m[1]);
   assert.match(css, /\.icon \{ width: 1\.5rem; height: 1\.5rem;/);
 });
+
+test('角の丸みは、すべて :root の --radius- の変数から取る（いまは全部 0）', () => {
+  const uses = [...css.matchAll(/border-radius:\s*([^;]+);/g)].map((m) => m[1].trim());
+  for (const u of uses) assert.match(u, /^(0|var\(--radius-[a-z]+\)( var\(--radius-[a-z]+\))?( 0 0)?)$/, u);
+  const vars = [...css.matchAll(/--(radius-[a-z]+):\s*([^;]+);/g)];
+  assert.ok(vars.length >= 7);
+  for (const [, name, v] of vars) assert.equal(v.trim(), '0', name);
+});
