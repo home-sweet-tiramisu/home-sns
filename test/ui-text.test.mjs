@@ -83,8 +83,9 @@ test('ボタンの見える名前と読み上げ用の名前がそろってい�
       assert.ok(text, `名前のないボタン：${m[0]}`);
       continue;
     }
-    // 見える名前が記号だけのときに限り、読み上げ用の名前を付ける
-    assert.match(text, /^[×…]$/, `見える名前「${text}」と読み上げ用の名前「${label}」が違う`);
+    // 見える名前がアイコンだけのときに限り、読み上げ用の名前を付ける
+    assert.equal(text, '', `見える名前「${text}」と読み上げ用の名前「${label}」が違う`);
+    assert.match(m[1], /data-icon="[a-z]+"/, `アイコンのボタン「${label}」`);
   }
   assert.doesNotMatch(html, /aria-label="新しい記事"|aria-label="トークンを貼り直す"/);
 });
@@ -96,12 +97,14 @@ test('文言の決まり', () => {
   // 三点の記号は「…」にそろえる
   for (const s of shown) assert.doesNotMatch(s, /[ぁ-んァ-ヶ一-龠]\.\.\./, s);
   const shownText = shown.join('\n');
-  for (const s of ['保存する', '返信する', '立てる', 'どれにしますか', '写真を足す', '>設定<', '選ばない', 'Issueにする', 'インシデントにする']) assert.ok(!shownText.includes(s), `古い文言：${s}`);
-  for (const s of ['>保存<', 'トークンの作り方', '>トークン', 'ひな形を選んでください', '>作成<', 'issue化', 'インシデント化', '>投稿<', '写真を添付', '>閉じる<', 'aria-label="閉じる"', "'aria-label': 'その他'"]) {
+  for (const s of ['>更新<', '>書く<', '>×<', '>…<', '保存する', '返信する', '立てる', 'どれにしますか', '写真を足す', '>設定<', '選ばない', 'Issueにする', 'インシデントにする', '今日のこと', '記事の投稿', '写真 ', '>消す<', 'を消しますか', '直すことはできません', 'この端末の中にだけ保存します', 'やらなければならないこと']) assert.ok(!shownText.includes(s), `古い文言：${s}`);
+  for (const s of ['>保存<', 'トークンの作り方', '>トークン', 'ひな形を選んでください', '>作成<', 'issue化', 'インシデント化', 'aria-label="投稿"', 'aria-label="写真を添付"', 'aria-label="閉じる"', 'aria-label="書く"', 'aria-label="設定"', 'アイコンを変更', 'トークンを変更', "'aria-label': 'その他'", "'aria-label': '返信'", '>削除<', "'削除しますか？'"]) {
     assert.ok(all.includes(s), `ない文言：${s}`);
   }
   const app = js.find(([p]) => p === 'src/app.js')[1];
-  for (const s of ["'記事の投稿'", "'Issueの作成'", '`Issueの作成：${kind}`', "'インシデントの作成'", "'返信' : '投稿'", '書きかけの${what}を破棄しますか？']) assert.ok(app.includes(s), s);
+  for (const s of ["'Issueの作成'", '`Issueの作成：${kind}`', "'インシデントの作成'", "'返信' : '投稿'", '書きかけの${what}を破棄しますか？']) assert.ok(app.includes(s), s);
+  // 「？」「！」のあとに文が続くときは全角の空白
+  for (const s of shown) assert.doesNotMatch(s, /[？！](?=[^\s　'`<）」])/, s);
   // 要件で決めた文言は変えない
   assert.equal(CONFIG.deletedText, '元の記事は消されました');
 });
@@ -127,4 +130,21 @@ test('配り直したら新しい画面になる：HTTPキャッシュを通さ�
   assert.match(app, /controllerchange[\s\S]*if \(!hadController \|\| reloading\) return;[\s\S]*reloading = true;[\s\S]*location\.reload\(\)/);
   assert.match(sw, /const VERSION = 'v\d+';/);
   assert.match(html, /class="app-version/);
+});
+
+
+test('アイコンは全部、同じ枠・同じ線の太さ・文字の色で描く。HTML に直に書いた SVG はない', async () => {
+  const { iconSvg, ICON_NAMES } = await import('../src/icons.js');
+  for (const n of ICON_NAMES) {
+    const svg = iconSvg(n);
+    assert.match(svg, /viewBox="0 0 24 24"/);
+    assert.match(svg, /stroke-width="1.75"/);
+    assert.match(svg, /stroke="currentColor"/);
+    assert.match(svg, /aria-hidden="true"/);
+    assert.doesNotMatch(svg.replace(/^<svg[^>]*>/, ''), /stroke-width=/, `${n} だけ太さが違う`);
+  }
+  assert.doesNotMatch(html, /<svg/);
+  for (const m of html.matchAll(/data-icon="([a-z]+)"/g)) assert.ok(ICON_NAMES.includes(m[1]), m[1]);
+  for (const [, src] of js) for (const m of src.matchAll(/iconSvg\('([a-z]+)'\)/g)) assert.ok(ICON_NAMES.includes(m[1]), m[1]);
+  assert.match(css, /\.icon \{ width: 1\.5rem; height: 1\.5rem;/);
 });

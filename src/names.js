@@ -15,6 +15,13 @@ const ID_ONLY_RE = new RegExp(`^${ID_RE}$`);
 
 export const REPLY_MARK = '_返信_';
 
+// 2人のアイコンを置くフォルダ。記事/アイコン/<アカウント名>.jpg
+export const ICON_FOLDER = 'アイコン';
+
+export function iconPath(dir, login) {
+  return `${dir}/${ICON_FOLDER}/${login}.jpg`;
+}
+
 function pad(n, w = 2) {
   return String(n).padStart(w, '0');
 }
@@ -58,6 +65,15 @@ export function monthOfId(id) {
   return id.slice(0, 7);
 }
 
+// ID の時刻（その土地の時刻）を Date にする
+export function dateOfId(id, offsetMinutes) {
+  const p = parseId(id);
+  if (!p) return null;
+  const [y, mo, d] = p.date.split('-').map(Number);
+  const [h, mi, s] = [p.time.slice(0, 2), p.time.slice(2, 4), p.time.slice(4, 6)].map(Number);
+  return new Date(Date.UTC(y, mo - 1, d, h, mi, s) - offsetMinutes * 60000);
+}
+
 // ID から表示用の時刻「2026-12-24 15:30」を作る
 export function displayTimeOfId(id) {
   const p = parseId(id);
@@ -86,7 +102,12 @@ export function classifyPath(path, dir) {
   if (slash < 0) return null;
   const folder = rest.slice(0, slash);
   const name = rest.slice(slash + 1);
-  if (!/^\d{4}-\d{2}$/.test(folder) || name.includes('/')) return null;
+  if (name.includes('/')) return null;
+  if (folder === ICON_FOLDER) {
+    const m = /^([A-Za-z0-9-]+)\.jpg$/.exec(name);
+    return m ? { kind: 'icon', path, folder, name, author: m[1] } : null;
+  }
+  if (!/^\d{4}-\d{2}$/.test(folder)) return null;
   let m;
   if ((m = REPLY_RE.exec(name))) {
     const id = `${m[1]}_${m[2]}_${m[3]}`;

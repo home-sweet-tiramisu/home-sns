@@ -4,11 +4,13 @@ import { CONFIG } from '../config.js';
 import { checkAccount, findUser } from './auth.js';
 import { cacheStorageCache, createBlobStore, mapLimit, memoryCache } from './blobstore.js';
 import { AuthError, createGitHub } from './github.js';
-import { resizeToJpeg } from './image.js';
-import { displayTimeOfId } from './names.js';
+import { fillIcons, iconSvg } from './icons.js';
+import { resizeToJpeg, squareJpeg } from './image.js';
+import { exactTime, relativeTime } from './time.js';
+import { dateOfId, iconPath } from './names.js';
 import { INCIDENT, draftFor, issueUrl, parseIssueNumbers } from './issues.js';
-import { createIssueFrom, listFiles, publish, remove } from './repo.js';
-import { buildThreads, page, threadRows, threadTextFiles } from './timeline.js';
+import { createIssueFrom, listFiles, publish, remove, setIcon } from './repo.js';
+import { buildThreads, page, replyRowIndex, threadRows, threadTextFiles } from './timeline.js';
 
 const TOKEN_KEY = 'home-sns-token';
 const $ = (sel) => document.querySelector(sel);
@@ -113,8 +115,7 @@ async function start() {
       return;
     }
     state.me = acc;
-    $('#me').textContent = acc.login;
-    $('#me').setAttribute('style', userColorStyle(acc.login));
+    $('#me').replaceChildren(avatar(acc.login));
     showScreen('main');
     if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
     await refresh();
@@ -130,15 +131,16 @@ async function start() {
 // ---- タイムライン ----
 
 async function refresh() {
-  if (state.loading) return;
+  // 続きを読み込んでいる最中なら、終わるのを待ってから読み直す
+  while (state.loading) await new Promise((r) => setTimeout(r, 100));
   state.loading = true;
-  $('#refresh').disabled = true;
   $('#list-error').hidden = true;
   $('#more-error').hidden = true;
   try {
     const { files } = await listFiles(state.gh, CONFIG.repo);
     state.files = files;
     state.filesByPath = new Map(files.map((f) => [f.path, f]));
+    if (state.me) $('#me').replaceChildren(avatar(state.me.login));
     state.threads = buildThreads(files);
     state.offset = 0;
     $('#timeline').replaceChildren();
@@ -158,7 +160,6 @@ async function refresh() {
     }
   } finally {
     state.loading = false;
-    $('#refresh').disabled = false;
   }
 }
 
@@ -193,24 +194,62 @@ async function loadMore() {
   if (ok && state.offset < state.threads.length && s.top < innerHeight + 400) setTimeout(loadMore, 0);
 }
 
-function renderThread(thread) {
-  const rows = threadRows(thread, state.entries);
-  return el('article', { class: 'thread' }, rows.map((r) => renderRow(r, thread)));
+// ---- 投稿者のアイコン ----
+
+// 記事/アイコン/<アカウント名>.jpg があればそれを、なければ GitHub のアバターを出す
+function avatar(login, size = 'm') {
+  const img = el('img', { class: `avatar ${size}`, alt: login, width: 40, height: 40, decoding: 'async' });
+  const f = state.filesByPath.get(iconPath(CONFIG.repo.dir, login));
+  const fallback = () => {
+    img.onerror = () => img.classList.add('broken');
+    img.src = `https://github.com/${encodeURIComponent(login)}.png?size=96`;
+  };
+  if (f) photoUrl(f.sha).then((u) => (img.src = u)).catch(fallback);
+  else fallback();
+  return el('span', { class: 'avatar-wrap', style: userColorStyle(login) }, img);
 }
 
-function renderRow(row, thread) {
+// ---- 日時 ----
+
+function timeButton(id) {
+  const d = dateOfId(id, CONFIG.utcOffsetMinutes);
+  const exact = exactTime(d, CONFIG.utcOffsetMinutes);
+  const t = el('time', { datetime: d.toISOString() }, relativeTime(d, new Date(), CONFIG.utcOffsetMinutes));
+  // 押すと正確な日時と切り替わる
+  return el('button', { type: 'button', class: 'time', title: exact, 'data-id': id, onclick: (ev) => {
+    const b = ev.currentTarget;
+    b.classList.toggle('exact');
+    updateTime(b);
+  } }, t);
+}
+
+function updateTime(b) {
+  const d = dateOfId(b.dataset.id, CONFIG.utcOffsetMinutes);
+  b.querySelector('time').textContent = b.classList.contains('exact') ? exactTime(d, CONFIG.utcOffsetMinutes) : relativeTime(d, new Date(), CONFIG.utcOffsetMinutes);
+}
+
+
+// 返信のボタンは、そのスレッドで一番新しい記事か返信にだけ付ける
+function renderThread(thread) {
+  const rows = threadRows(thread, state.entries);
+  const last = replyRowIndex(rows);
+  return el('article', { class: 'thread' }, rows.map((r, i) => renderRow(r, thread, i === last)));
+}
+
+function iconButton(attrs, svg) {
+  const b = el('button', { type: 'button', class: 'icon-button', ...attrs });
+  b.innerHTML = svg;
+  return b;
+}
+
+function renderRow(row, thread, canReply) {
   const cls = `row depth-${row.depth}`;
   if (row.kind === 'deleted') {
     return el('div', { class: `${cls} deleted` }, CONFIG.deletedText);
   }
   const { file, entry } = row;
   const mine = state.me && file.author.toLowerCase() === state.me.login.toLowerCase();
-  const head = el(
-    'header',
-    { class: 'row-head' },
-    el('span', { class: 'author' }, file.author),
-    el('time', { datetime: entry?.time || '' }, displayTimeOfId(file.id)),
-  );
+  const head = el('header', { class: 'row-head' }, avatar(file.author), timeButton(file.id));
   const parts = [head];
   if (row.parentAuthor) parts.push(el('div', { class: 'reply-to' }, `${row.parentAuthor}への返信`));
   if (entry?.body) parts.push(el('div', { class: 'body' }, entry.body));
@@ -223,8 +262,8 @@ function renderRow(row, thread) {
   const actions = el(
     'div',
     { class: 'actions' },
-    el('button', { type: 'button', onclick: () => openCompose({ id: file.id, rootId: thread.rootId, author: file.author }) }, '返信'),
-    el('button', { type: 'button', class: 'more', 'aria-label': 'その他', 'aria-haspopup': 'menu', onclick: () => openMenu(file, entry, mine) }, '…'),
+    canReply ? iconButton({ class: 'icon-button plain reply', 'aria-label': '返信', onclick: () => openCompose({ id: file.id, rootId: thread.rootId, author: file.author }) }, iconSvg('reply')) : null,
+    iconButton({ class: 'icon-button plain more', 'aria-label': 'その他', 'aria-haspopup': 'menu', onclick: () => openMenu(file, entry, mine) }, iconSvg('more')),
   );
   parts.push(actions);
   return el('div', { class: cls, style: userColorStyle(file.author) }, parts);
@@ -284,13 +323,19 @@ function fromMenu(fn) {
 
 function openCompose(replyTo = null) {
   state.compose = { replyTo, photos: [] };
-  $('#compose-title').textContent = replyTo ? `${replyTo.author}への返信` : '記事の投稿';
   $('#compose-body').value = '';
-  $('#compose-error').textContent = '';
+  showComposeError('');
+  $('#compose-status').hidden = true;
   $('#compose-send').disabled = false;
-  $('#compose-send').textContent = sendLabel();
+  $('#compose-send').setAttribute('aria-label', sendLabel());
+  $('#compose').setAttribute('aria-label', sendLabel());
   renderComposePhotos();
   $('#compose').showModal();
+}
+
+function showComposeError(msg) {
+  $('#compose-error').textContent = msg;
+  $('#compose-error').hidden = !msg;
 }
 
 function sendLabel() {
@@ -317,13 +362,15 @@ function renderComposePhotos() {
         'div',
         { class: 'thumb' },
         el('img', { src: URL.createObjectURL(file), alt: '' }),
-        el('button', { type: 'button', 'aria-label': '写真を外す', onclick: () => { state.compose.photos.splice(i, 1); renderComposePhotos(); } }, el('span', { 'aria-hidden': 'true' }, '×')),
+        (() => {
+          const b = el('button', { type: 'button', 'aria-label': '写真を外す', onclick: () => { state.compose.photos.splice(i, 1); renderComposePhotos(); } });
+          b.innerHTML = `<span>${iconSvg('close')}</span>`;
+          return b;
+        })(),
       ),
     ),
   );
-  const max = CONFIG.photo.maxCount;
-  $('#compose-add').hidden = state.compose.photos.length >= max;
-  $('#compose-count').textContent = `写真 ${state.compose.photos.length}/${max}`;
+  $('#compose-add').hidden = state.compose.photos.length >= CONFIG.photo.maxCount;
 }
 
 function addPhotos(ev) {
@@ -341,12 +388,13 @@ async function send(ev) {
   const c = state.compose;
   const body = $('#compose-body').value;
   if (!body.trim() && c.photos.length === 0) {
-    $('#compose-error').textContent = '本文か写真を入れてください。';
+    showComposeError('本文か写真を入れてください。');
     return;
   }
   const btn = $('#compose-send');
   btn.disabled = true;
-  btn.textContent = '送信しています…';
+  showComposeError('');
+  $('#compose-status').hidden = false;
   try {
     const photos = [];
     for (const f of c.photos) photos.push(await resizeToJpeg(f, CONFIG.photo));
@@ -358,11 +406,11 @@ async function send(ev) {
       $('#compose').close();
       handleError(e);
     } else {
-      $('#compose-error').textContent = e.message || String(e);
+      showComposeError(e.message || String(e));
     }
   } finally {
     btn.disabled = false;
-    btn.textContent = sendLabel();
+    $('#compose-status').hidden = true;
   }
 }
 
@@ -448,8 +496,7 @@ async function sendIssue(ev) {
 // ---- 消す ----
 
 async function doDelete(file, entry) {
-  const what = file.kind === 'reply' ? 'この返信' : 'この記事';
-  if (!confirm(`${what}を消しますか？写真も消えます。直すことはできません。`)) return;
+  if (!confirm('削除しますか？')) return;
   try {
     await remove(state.gh, CONFIG, { login: state.me.login, target: file, files: state.files, entry });
     await refresh();
@@ -458,20 +505,82 @@ async function doDelete(file, entry) {
   }
 }
 
+// ---- 設定：アイコンを変更 ----
+
+async function changeIcon(ev) {
+  const file = ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  $('#settings-sheet').close();
+  try {
+    const jpeg = await squareJpeg(file, CONFIG.icon);
+    await setIcon(state.gh, CONFIG, { login: state.me.login, jpeg });
+    toast('アイコンを変更しました。');
+    await refresh();
+  } catch (e) {
+    handleError(e);
+  }
+}
+
+// ---- 引っ張って読み直す ----
+// ホーム画面のアプリではブラウザの引っ張りが効かないので、ここで作る
+
+function wirePullToRefresh() {
+  const ptr = $('#ptr');
+  const THRESHOLD = 70;
+  let startY = null;
+  let pull = 0;
+  addEventListener('touchstart', (e) => {
+    if ($('#main').hidden || document.querySelector('dialog[open]') || scrollY > 0) return;
+    startY = e.touches[0].clientY;
+    pull = 0;
+  }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (startY == null) return;
+    pull = Math.max(0, e.touches[0].clientY - startY);
+    if (pull > 0 && scrollY <= 0) {
+      ptr.style.height = `${Math.min(pull * 0.5, THRESHOLD)}px`;
+      ptr.classList.toggle('ready', pull * 0.5 >= THRESHOLD * 0.8);
+    }
+  }, { passive: true });
+  addEventListener('touchend', async () => {
+    if (startY == null) return;
+    const go = pull * 0.5 >= THRESHOLD * 0.8;
+    startY = null;
+    if (!go) {
+      ptr.style.height = '0px';
+      return;
+    }
+    ptr.style.height = '48px';
+    ptr.classList.add('spinning');
+    await refresh();
+    ptr.classList.remove('spinning', 'ready');
+    ptr.style.height = '0px';
+  });
+}
+
 // ---- つなぐ ----
 
 function wire() {
+  fillIcons(document);
   $('#setup-form').addEventListener('submit', saveToken);
   $('#denied-retry').addEventListener('click', () => showSetup());
   $('#error-retry').addEventListener('click', () => start());
-  $('#refresh').addEventListener('click', () => refresh());
   $('#new-post').addEventListener('click', () => openCompose(null));
-  $('#settings').addEventListener('click', () => {
-    if (confirm('トークンを変更しますか？いまのトークンはこの端末から消えます。')) {
+  $('#settings').addEventListener('click', () => $('#settings-sheet').showModal());
+  $('#settings-cancel').addEventListener('click', () => $('#settings-sheet').close());
+  $('#settings-sheet').addEventListener('click', (ev) => {
+    if (ev.target === $('#settings-sheet')) $('#settings-sheet').close();
+  });
+  $('#settings-token').addEventListener('click', () => {
+    if (confirm('トークンを変更しますか？　いまのトークンはこの端末から消えます。')) {
+      $('#settings-sheet').close();
       localStorage.removeItem(TOKEN_KEY);
       showSetup();
     }
   });
+  $('#settings-icon').addEventListener('click', () => $('#icon-file').click());
+  $('#icon-file').addEventListener('change', changeIcon);
   $('#compose-form').addEventListener('submit', send);
   $('#compose-cancel').addEventListener('click', closeCompose);
   // iPhoneにはないが、Escキーで閉じるときも確かめる
@@ -480,6 +589,7 @@ function wire() {
     closeCompose();
   });
   $('#compose-file').addEventListener('change', addPhotos);
+  $('#compose-add').addEventListener('click', () => $('#compose-file').click());
   $('#viewer').addEventListener('click', () => $('#viewer').close());
   $('#list-error-retry').addEventListener('click', () => refresh());
   $('#more-error-retry').addEventListener('click', () => loadMore());
@@ -529,4 +639,9 @@ function wire() {
 }
 
 wire();
+wirePullToRefresh();
+// 日時の「5分」などを、開いている間も1分おきに直す
+setInterval(() => {
+  for (const b of document.querySelectorAll('.time:not(.exact)')) updateTime(b);
+}, 60000);
 start();

@@ -42,6 +42,7 @@ try {
   const evaluate = async (expr) => (await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result.result.value;
 
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 1600, deviceScaleFactor: 1, mobile: true });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   await send('Page.navigate', { url: URL_ });
   for (let i = 0; i < 50; i++) {
     await sleep(200);
@@ -93,7 +94,7 @@ try {
     await sleep(500);
     const err = document.getElementById('issue-error').textContent;
     document.getElementById('issue').close();
-    const other = [...document.querySelectorAll('.row')].find((r) => r.querySelector('.author')?.textContent === 'kanojo-test' && r.querySelector('.body'));
+    const other = [...document.querySelectorAll('.row')].find((r) => r.querySelector('img.avatar')?.alt === 'kanojo-test' && r.querySelector('.body'));
     other.querySelector('.more').click();
     const menuOther = [...document.querySelectorAll('#menu button')].filter((b) => !b.closest('[hidden]')).map((b) => b.textContent);
     document.getElementById('menu-incident').click();
@@ -119,9 +120,9 @@ try {
     window.confirm = () => true;
     document.getElementById('compose-cancel').click();
     const closedAfterOk = !document.getElementById('compose').open;
-    const replyBtn = [...document.querySelectorAll('.actions button')].find((b) => b.textContent === '返信');
+    const replyBtn = document.querySelector('.actions .reply');
     replyBtn.click();
-    const reply = { title: document.getElementById('compose-title').textContent, send: document.getElementById('compose-send').textContent };
+    const reply = { send: document.getElementById('compose-send').getAttribute('aria-label') };
     document.getElementById('compose-body').value = 'x';
     window.confirm = (m) => { asked.push(m); return true; };
     document.getElementById('compose-cancel').click();
@@ -136,12 +137,24 @@ try {
   console.log('スクロール後のスレッド数', await evaluate('document.querySelectorAll("#timeline .thread").length'));
 
   // 読めないとき：一覧の場所に理由と「やり直す」
+  // 引っ張って読み直す（指の動きを TouchEvent でまねる）
+  const pullDown = async () => {
+    await evaluate('window.scrollTo(0, 0)');
+    await sleep(200);
+    await evaluate(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const t = (y) => new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: y });
+      const fire = (type, y) => document.body.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: y == null ? [] : [t(y)], changedTouches: [t(y ?? 450)] }));
+      fire('touchstart', 150);
+      for (let y = 170; y <= 450; y += 40) { fire('touchmove', y); await sleep(20); }
+      fire('touchend');
+    })()`);
+  };
+  await evaluate('window.__fail = true');
+  await pullDown();
+  await sleep(600);
   const failCheck = await evaluate(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    window.__fail = true;
-    window.scrollTo(0, 0);
-    document.getElementById('refresh').click();
-    await sleep(500);
     const shown = { listError: !document.getElementById('list-error').hidden, message: document.getElementById('list-error-message').textContent, empty: !document.getElementById('empty').hidden, retry: document.getElementById('list-error-retry').textContent };
     window.__fail = false;
     document.getElementById('list-error-retry').click();
@@ -152,7 +165,10 @@ try {
   console.log(JSON.stringify(failCheck, null, 2));
   if (!failCheck.listError || failCheck.empty || failCheck.afterRetry.listError) problems.push('読めないときの表示');
 
-  if (issueCheck.visibleButtons.join() !== '返信,その他') problems.push('行のボタン');
+  const replyCounts = await evaluate(`[...document.querySelectorAll('#timeline .thread')].map((t) => t.querySelectorAll('.reply').length + ':' + ([...t.querySelectorAll('.row')].pop().querySelector('.reply') ? 'last' : 'other'))`);
+  console.log('スレッドごとの返信のボタン', [...new Set(replyCounts)]);
+  if (replyCounts.some((c) => c !== '1:last')) problems.push('返信のボタンはスレッドの一番新しい1件にだけ');
+  if (issueCheck.visibleButtons.join() !== 'その他') problems.push('行のボタン');
   if (!composeCheck.keptOpen || !composeCheck.closedEmpty || composeCheck.asked.length !== 2) problems.push('書きかけの確認');
 
   if (shot) {

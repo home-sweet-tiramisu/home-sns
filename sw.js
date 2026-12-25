@@ -3,7 +3,7 @@
 // ネットから先に取り、そのときブラウザのHTTPキャッシュを使わずサーバーに確かめる。GitHub Pages は max-age=600 を返すため。
 // 配り直すたびに VERSION を上げる。上げると service worker が替わり、開いている画面は1回だけ読み直される。
 
-const VERSION = 'v7';
+const VERSION = 'v8';
 const SHELL = `home-sns-shell-${VERSION}`;
 const FILES = [
   './',
@@ -15,10 +15,12 @@ const FILES = [
   './src/auth.js',
   './src/blobstore.js',
   './src/github.js',
+  './src/icons.js',
   './src/image.js',
   './src/issues.js',
   './src/names.js',
   './src/repo.js',
+  './src/time.js',
   './src/timeline.js',
   './icons/icon-180.png',
   './icons/icon-192.png',

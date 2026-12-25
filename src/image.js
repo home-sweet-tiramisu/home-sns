@@ -22,6 +22,31 @@ async function decode(file) {
   }
 }
 
+// 真ん中を正方形に切り抜くときの、元の画像の中の範囲
+export function squareCrop(width, height) {
+  const s = Math.min(width, height);
+  return { sx: Math.floor((width - s) / 2), sy: Math.floor((height - s) / 2), s };
+}
+
+// アイコン用：真ん中を正方形に切り抜き、size ピクセル四方の JPEG にする
+export async function squareJpeg(file, { size, jpegQuality }) {
+  const src = await decode(file);
+  const { sx, sy, s } = squareCrop(src.naturalWidth || src.width, src.naturalHeight || src.height);
+  const out = Math.min(size, s);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = out;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, out, out);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, sx, sy, s, s, 0, 0, out, out);
+  const blob = await new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('写真を読み込めませんでした。'))), 'image/jpeg', jpegQuality),
+  );
+  canvas.width = canvas.height = 0;
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
 // File を、長い辺 maxLongSide の JPEG のバイト列（Uint8Array）にする。
 // canvas で描き直すので、撮影日時・位置などの情報（EXIF）は残らない。
 export async function resizeToJpeg(file, { maxLongSide, jpegQuality }) {

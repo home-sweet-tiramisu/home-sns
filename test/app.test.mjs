@@ -7,8 +7,8 @@ import { createBlobStore, memoryCache } from '../src/blobstore.js';
 import { AuthError, createGitHub } from '../src/github.js';
 import { fitSize } from '../src/image.js';
 import { classifyPath, isoTime, makeId, parseEntry, serializeEntry } from '../src/names.js';
-import { listFiles, publish, remove } from '../src/repo.js';
-import { buildThreads, page, threadRows } from '../src/timeline.js';
+import { listFiles, publish, remove, setIcon } from '../src/repo.js';
+import { buildThreads, page, replyRowIndex, threadRows } from '../src/timeline.js';
 import { createFakeGitHub } from './fake-github.mjs';
 
 const ME = 'corgi-dog-dog';
@@ -283,4 +283,35 @@ test('写真はトークン付きで取り、sha をキーにとっておく', a
   assert.deepEqual([...new Uint8Array(b2)], [...jpeg(7)]);
   assert.equal(fake.api.log.length, 1, '2回目は端末の中から出す');
   assert.match(fake.api.log[0], new RegExp(`/git/blobs/${photo.sha}$`));
+});
+
+test('返信のボタンは、スレッドで一番新しい記事か返信の1件にだけ付く', async () => {
+  const { me, her } = setup();
+  const a = await publish(me, cfg, { login: ME, body: '返信のない記事', now: tick() });
+  const b = await publish(her, cfg, { login: HER, body: '返信のある記事', now: tick() });
+  const r1 = await publish(me, cfg, { login: ME, body: '返信1', replyTo: { id: b.id, rootId: b.id }, now: tick() });
+  const r2 = await publish(her, cfg, { login: HER, body: '返信2', replyTo: { id: r1.id, rootId: b.id }, now: tick() });
+  const { threads, entries } = await load(me);
+  const byRoot = Object.fromEntries(threads.map((t) => [t.rootId, threadRows(t, entries)]));
+  const ra = byRoot[a.id];
+  assert.equal(ra[replyRowIndex(ra)].file.id, a.id, '返信がなければ記事に付く');
+  const rb = byRoot[b.id];
+  assert.equal(rb[replyRowIndex(rb)].file.id, r2.id, '一番新しい返信に付く');
+  // 消された場所が一番後ろにあっても、そこには付けない
+  const rows = [{ kind: 'entry', file: { id: 'x' } }, { kind: 'deleted', id: 'y' }];
+  assert.equal(replyRowIndex(rows), 0);
+});
+
+test('アイコンを置くと記事/アイコン/<アカウント名>.jpg が1コミットで置き換わり、タイムラインの並びには入らない', async () => {
+  const { fake, me, her } = setup();
+  await publish(me, cfg, { login: ME, body: '記事', now: tick() });
+  const before = fake.api.commitCount();
+  await setIcon(me, cfg, { login: ME, jpeg: jpeg(1) });
+  await setIcon(me, cfg, { login: ME, jpeg: jpeg(2) });
+  await setIcon(her, cfg, { login: HER, jpeg: jpeg(3) });
+  assert.equal(fake.api.commitCount(), before + 3);
+  assert.deepEqual([...fake.api.fileBytes('記事/アイコン/corgi-dog-dog.jpg')], [...jpeg(2)]);
+  const { files, threads } = await load(me);
+  assert.equal(files.filter((f) => f.kind === 'icon').length, 2);
+  assert.equal(threads.length, 1);
 });

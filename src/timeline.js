@@ -87,3 +87,8 @@ export function threadRows(thread, entries) {
 export function threadTextFiles(thread) {
   return [...(thread.root ? [thread.root] : []), ...thread.replies];
 }
+
+// 返信のボタンを付ける行：スレッドで一番新しい記事か返信。消された場所には付けない
+export function replyRowIndex(rows) {
+  return rows.findLastIndex((r) => r.kind === 'entry');
+}

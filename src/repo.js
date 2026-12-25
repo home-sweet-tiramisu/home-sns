@@ -5,6 +5,7 @@ import { ApiError, ConflictError, base64ToText, bytesToBase64, textToBase64 } fr
 import { appendIssueToText, buildIssueBody, labelFor } from './issues.js';
 import {
   classifyPath,
+  iconPath,
   isoTime,
   makeId,
   monthOfId,
@@ -163,4 +164,11 @@ export async function createIssueFrom(gh, cfg, { target, draft }) {
     throw e;
   }
   return { number, url: issue.html_url };
+}
+
+// 自分のアイコンを置く。記事/アイコン/<アカウント名>.jpg を1つのコミットで置き換える
+export async function setIcon(gh, cfg, { login, jpeg }) {
+  if (!login) throw new Error('アカウント名がありません。');
+  const path = iconPath(cfg.repo.dir, login);
+  return commitChanges(gh, cfg.repo, [{ path, base64: bytesToBase64(jpeg) }], `アイコン：${login}`);
 }

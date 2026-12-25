@@ -25,6 +25,12 @@ export const CONFIG = {
     maxCount: 4, // 1回に付けられる枚数
   },
 
+  // アイコンの大きさ（正方形のピクセル数）と画質
+  icon: {
+    size: 256,
+    jpegQuality: 0.85,
+  },
+
   // タイムラインで一度に読む記事の数
   pageSize: 30,
 
