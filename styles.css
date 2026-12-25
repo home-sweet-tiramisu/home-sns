@@ -12,6 +12,7 @@
   --on-accent: #ffffff;
   --btn-bg: #ffffff;
   --deleted-bg: #ececec;
+  --compose-bg: #fff6c2;
   --backdrop: rgba(0, 0, 0, 0.4);
   --tap: 44px;
 }
@@ -29,6 +30,7 @@
     --on-accent: #121212;
     --btn-bg: #2c2c2e;
     --deleted-bg: #2a2a2a;
+    --compose-bg: #3a3418;
     --backdrop: rgba(0, 0, 0, 0.6);
   }
 }
@@ -128,15 +130,15 @@ button.primary { background: var(--accent); color: var(--on-accent); border-colo
 }
 
 .row-head { display: flex; gap: 8px; align-items: center; }
+.row-head .more { margin-left: auto; margin-right: -10px; }
 
 /* 投稿者の丸いアイコン。まわりの輪は、その人の地の色 */
-.avatar-wrap { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--user-bg, var(--surface)); box-shadow: 0 0 0 1px var(--line); }
-.avatar { width: 40px; height: 40px; border-radius: 999px; object-fit: cover; display: block; background: var(--deleted-bg); }
+.avatar-wrap { flex: none; display: inline-flex; padding: 2px; border-radius: 999px; background: var(--user-bg, var(--surface)); box-shadow: 0 0 0 1px var(--line); }
+.avatar { width: 40px; height: 40px; aspect-ratio: 1; flex: none; border-radius: 999px; object-fit: cover; display: block; background: var(--deleted-bg); }
 .avatar.broken { visibility: hidden; }
 
 /* 日時：押すと正確な日時に切り替わる */
 .time { border: 0; background: transparent; color: var(--muted); font-size: 0.8rem; padding: 0 4px; min-width: 0; }
-.reply-to { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
 .body { white-space: pre-wrap; word-break: break-word; margin-top: 4px; font-size: 1rem; }
 
 .photos { display: grid; gap: 4px; margin-top: 8px; grid-template-columns: 1fr 1fr; }
@@ -145,10 +147,13 @@ button.primary { background: var(--accent); color: var(--on-accent); border-colo
 .photos.n1 .photo { aspect-ratio: auto; }
 .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-.issues { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
-.issues a { font-size: 0.85rem; min-height: var(--tap); min-width: var(--tap); display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
+/* 見た目は詰めて小さく、押せる範囲は上下にはみ出させて 44px にする */
+.issues { display: flex; gap: 0 2px; flex-wrap: wrap; margin: -8px 0 -10px -6px; }
+.issues a { font-size: 0.8rem; min-height: var(--tap); min-width: var(--tap); display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
+.body + .issues { margin-top: -10px; }
+.photos + .issues { margin-top: -6px; }
 
-.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.actions { display: flex; gap: 8px; justify-content: flex-start; margin: 0 0 -8px -10px; }
 .actions button { font-size: 0.85rem; }
 
 
@@ -158,6 +163,8 @@ button.primary { background: var(--accent); color: var(--on-accent); border-colo
   bottom: calc(16px + env(safe-area-inset-bottom));
   width: 56px;
   height: 56px;
+  aspect-ratio: 1;
+  flex: none;
   border-radius: 999px;
   padding: 0;
   background: var(--accent);
@@ -193,7 +200,8 @@ dialog::backdrop { background: var(--backdrop); }
 
 /* アイコンだけのボタン。絵は src/icons.js の SVG で、大きさ・線の太さ・色をそろえる。押せる範囲は 44px */
 .icon { width: 1.5rem; height: 1.5rem; display: block; flex: none; }
-.icon-button { padding: 0; width: var(--tap); }
+/* 丸いもの・正方形のものは、幅と高さを固定して潰れたり伸びたりしないようにする */
+.icon-button { padding: 0; width: var(--tap); height: var(--tap); min-height: 0; aspect-ratio: 1; flex: none; }
 .icon-button.plain { border: 0; background: transparent; color: var(--fg); }
 .icon-button.round, .fab { border-radius: 999px; }
 .actions .icon-button.plain { color: var(--muted); }
@@ -207,14 +215,14 @@ dialog::backdrop { background: var(--backdrop); }
 }
 .sheet.bottom .sheet-body { flex: none; }
 
-#compose-body { font: inherit; font-size: 1rem; color: var(--fg); background: var(--surface); width: 100%; border: 0; padding: 12px; resize: none; min-height: 6.5rem; display: block; }
+#compose-body { font: inherit; font-size: 1rem; color: var(--fg); background: var(--compose-bg); width: 100%; border: 0; padding: 12px; resize: none; min-height: 6.5rem; display: block; }
 .thumbs { display: flex; gap: 8px; padding: 0 12px 12px; flex-wrap: wrap; }
 .thumbs:empty { display: none; }
 .thumb { position: relative; width: 80px; height: 80px; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
 /* 外すボタンは見た目は小さな丸、押せる範囲は 44px */
 .thumb button { position: absolute; top: -12px; right: -12px; width: var(--tap); height: var(--tap); padding: 0; border: 0; background: transparent; }
-.thumb button span { width: 24px; height: 24px; border-radius: 999px; background: var(--fg); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; }
+.thumb button span { width: 24px; height: 24px; aspect-ratio: 1; flex: none; border-radius: 999px; background: var(--fg); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; }
 .thumb button .icon { width: 14px; height: 14px; }
 #compose-error, #compose-status, #issue-error { padding: 0 12px 12px; margin: 0; }
 
@@ -285,3 +293,4 @@ dialog::backdrop { background: var(--backdrop); }
 }
 
 .app-version:empty { display: none; }
+.fab.icon-button { width: 56px; height: 56px; }

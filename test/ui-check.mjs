@@ -131,6 +131,31 @@ try {
   })()`);
   console.log(JSON.stringify(composeCheck, null, 2));
 
+  // 丸いものは真円か。後ろを押すと×と同じ動きか
+  const roundCheck = await evaluate(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const asked = [];
+    window.confirm = (m) => { asked.push(m); return false; };
+    document.getElementById('new-post').click();
+    await sleep(100);
+    const sizes = ['#compose-send', '#compose-cancel', '#compose-add', '#new-post', '.avatar', '.avatar-wrap'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]; });
+    const bg = getComputedStyle(document.getElementById('compose-body')).backgroundColor;
+    const back = (x, y) => document.getElementById('compose').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
+    back(200, 20);
+    const closedEmpty = !document.getElementById('compose').open;
+    document.getElementById('new-post').click();
+    document.getElementById('compose-body').value = '書きかけ';
+    back(200, 20);
+    const keptOpen = document.getElementById('compose').open;
+    window.confirm = () => true;
+    back(200, 20);
+    const closedAfterOk = !document.getElementById('compose').open;
+    return { sizes, bg, closedEmpty, keptOpen, closedAfterOk, asked };
+  })()`);
+  console.log(JSON.stringify(roundCheck));
+  if (roundCheck.sizes.some(([, w, h]) => w !== h)) problems.push('真円でないもの');
+  if (!roundCheck.closedEmpty || !roundCheck.keptOpen || !roundCheck.closedAfterOk || roundCheck.asked.join() !== '書きかけの記事を破棄しますか？') problems.push('後ろを押したときの動き');
+
   // 一番下までスクロールして続きを読む
   await evaluate('window.scrollTo(0, document.body.scrollHeight)');
   await sleep(1500);
@@ -168,7 +193,13 @@ try {
   const replyCounts = await evaluate(`[...document.querySelectorAll('#timeline .thread')].map((t) => t.querySelectorAll('.reply').length + ':' + ([...t.querySelectorAll('.row')].pop().querySelector('.reply') ? 'last' : 'other'))`);
   console.log('スレッドごとの返信のボタン', [...new Set(replyCounts)]);
   if (replyCounts.some((c) => c !== '1:last')) problems.push('返信のボタンはスレッドの一番新しい1件にだけ');
-  if (issueCheck.visibleButtons.join() !== 'その他') problems.push('行のボタン');
+  if (issueCheck.visibleButtons.join() !== '') problems.push('返信のない行に操作の並びがある');
+  const layout = await evaluate(`[...document.querySelectorAll('#timeline .row:not(.deleted)')].map((r) => ({ more: !!r.querySelector('.row-head > .more'), replyTo: !!r.querySelector('.reply-to'), gap: Math.round(r.getBoundingClientRect().bottom - [...r.children].at(-1).getBoundingClientRect().bottom) }))`);
+  const maxGap = Math.max(...layout.map((l) => l.gap));
+  console.log('行の下の空白の最大', maxGap, 'px');
+  if (layout.some((l) => !l.more)) problems.push('「…」が時刻の並びにない');
+  if (layout.some((l) => l.replyTo)) problems.push('「〇〇への返信」が残っている');
+  if (maxGap > 12) problems.push(`行の下に ${maxGap}px の空白`);
   if (!composeCheck.keptOpen || !composeCheck.closedEmpty || composeCheck.asked.length !== 2) problems.push('書きかけの確認');
 
   if (shot) {

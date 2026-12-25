@@ -249,23 +249,22 @@ function renderRow(row, thread, canReply) {
   }
   const { file, entry } = row;
   const mine = state.me && file.author.toLowerCase() === state.me.login.toLowerCase();
-  const head = el('header', { class: 'row-head' }, avatar(file.author), timeButton(file.id));
+  // 「…」は、Xと同じくアイコンと時刻の並びの右端に置く
+  const more = iconButton({ class: 'icon-button plain more', 'aria-label': 'その他', 'aria-haspopup': 'menu', onclick: () => openMenu(file, entry, mine) }, iconSvg('more'));
+  const head = el('header', { class: 'row-head' }, avatar(file.author), timeButton(file.id), more);
   const parts = [head];
-  if (row.parentAuthor) parts.push(el('div', { class: 'reply-to' }, `${row.parentAuthor}への返信`));
   if (entry?.body) parts.push(el('div', { class: 'body' }, entry.body));
+  const photos = photoFilesOf(file, entry);
+  if (photos.length) parts.push(el('div', { class: `photos n${photos.length}` }, photos.map(renderPhoto)));
+  // Issue の番号は、本文と写真の直下に小さく並べる
   const nums = parseIssueNumbers(entry?.issue);
   if (nums.length) {
     parts.push(el('div', { class: 'issues' }, nums.map((n) => el('a', { href: issueUrl(CONFIG.repo, n), target: '_blank', rel: 'noopener', 'aria-label': `Issue #${n}` }, `#${n}`))));
   }
-  const photos = photoFilesOf(file, entry);
-  if (photos.length) parts.push(el('div', { class: `photos n${photos.length}` }, photos.map(renderPhoto)));
-  const actions = el(
-    'div',
-    { class: 'actions' },
-    canReply ? iconButton({ class: 'icon-button plain reply', 'aria-label': '返信', onclick: () => openCompose({ id: file.id, rootId: thread.rootId, author: file.author }) }, iconSvg('reply')) : null,
-    iconButton({ class: 'icon-button plain more', 'aria-label': 'その他', 'aria-haspopup': 'menu', onclick: () => openMenu(file, entry, mine) }, iconSvg('more')),
-  );
-  parts.push(actions);
+  // 返信の矢印は、本文の下の操作の並びに左寄せで置く。返信できない行には並びを作らない
+  if (canReply) {
+    parts.push(el('div', { class: 'actions' }, iconButton({ class: 'icon-button plain reply', 'aria-label': '返信', onclick: () => openCompose({ id: file.id, rootId: thread.rootId, author: file.author }) }, iconSvg('reply'))));
+  }
   return el('div', { class: cls, style: userColorStyle(file.author) }, parts);
 }
 
@@ -587,6 +586,12 @@ function wire() {
   $('#compose').addEventListener('cancel', (ev) => {
     ev.preventDefault();
     closeCompose();
+  });
+  // 後ろの半透明の部分を押したら、×と同じ動きにする
+  $('#compose').addEventListener('click', (ev) => {
+    const r = $('#compose').getBoundingClientRect();
+    const outside = ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+    if (ev.target === $('#compose') && outside) closeCompose();
   });
   $('#compose-file').addEventListener('change', addPhotos);
   $('#compose-add').addEventListener('click', () => $('#compose-file').click());

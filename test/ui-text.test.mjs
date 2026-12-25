@@ -35,7 +35,7 @@ test('字の色は、昼も夜も、どの地の色の上でも 4.5:1 以上', (
     ['昼', light, CONFIG.users.map((u) => u.color)],
     ['夜', dark, CONFIG.users.map((u) => u.darkColor)],
   ]) {
-    const grounds = { bg: v.bg, surface: v.surface, 'btn-bg': v['btn-bg'], 'deleted-bg': v['deleted-bg'], ...Object.fromEntries(users.map((c, i) => [`user${i}`, c])) };
+    const grounds = { bg: v.bg, surface: v.surface, 'btn-bg': v['btn-bg'], 'deleted-bg': v['deleted-bg'], 'compose-bg': v['compose-bg'], ...Object.fromEntries(users.map((c, i) => [`user${i}`, c])) };
     for (const fg of ['fg', 'muted', 'danger', 'link']) {
       for (const [g, gc] of Object.entries(grounds)) {
         const r = ratio(v[fg], gc);
