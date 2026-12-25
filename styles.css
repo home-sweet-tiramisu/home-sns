@@ -312,4 +312,20 @@ dialog::backdrop { background: var(--backdrop); }
 .fab-left .icon, .fab-right .icon { width: 2rem; height: 2rem; }
 .action-group .avatar-wrap { order: 2; padding: 1px; }
 .action-group .avatar { width: 28px; height: 28px; }
-#timeline { padding-top: 8px; }
+
+/* 時計の帯：上の safe-area と、その下の少しの余白を、地の色で塗って固定する。
+   スクロールした記事がこの下に潜り、時計のまわりが記事の色ににじまないようにする */
+:root { --top-gap: 8px; }
+.top-cover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(env(safe-area-inset-top) + var(--top-gap));
+  background: var(--bg);
+  z-index: 4;
+  pointer-events: none;
+}
+/* 一番上の記事と引っ張りのスピナーは、帯の下から始める */
+.ptr { margin-top: var(--top-gap); }
+#timeline { padding-top: var(--top-gap); }

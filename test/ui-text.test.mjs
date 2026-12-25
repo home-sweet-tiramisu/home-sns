@@ -196,3 +196,10 @@ test('彼女のアカウント 8c6fwpvwgt-droid が使える人に入り、水�
   assert.equal(findUser(CONFIG.users, 'corgi-dog-dog')?.color, '#dcf3dc');
   assert.ok(!CONFIG.users.some((x) => x.login === 'kanojo-test'), '仮の名前は config.js に入れない');
 });
+
+test('時計の帯は地の色で固定して塗り、その下に少し余白を取る', () => {
+  assert.match(html, /<section id="main"[^>]*>\s*<div class="top-cover" aria-hidden="true"><\/div>\s*<div id="ptr"/);
+  assert.match(css, /\.top-cover \{[^}]*position: fixed;[^}]*top: 0;[^}]*height: calc\(env\(safe-area-inset-top\) \+ var\(--top-gap\)\);[^}]*background: var\(--bg\);/);
+  assert.match(css, /--top-gap: 8px;/);
+  assert.match(css, /\.ptr \{ margin-top: var\(--top-gap\); \}/);
+});
