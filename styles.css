@@ -352,8 +352,42 @@ dialog::backdrop { background: var(--backdrop); }
   pointer-events: none;
 }
 /* 一番上の記事と引っ張りのスピナーは、帯の下から始める */
-.ptr { margin-top: var(--top-gap); }
+.ptr { margin-top: 0; }
 #timeline { padding-top: var(--top-gap); }
 
 /* キーボードが出ている間は、シートの下の safe-area の余白をなくし、キーボードとの間に隙間を作らない */
 .kb-open .sheet.bottom, .kb-open .sheet-body { padding-bottom: 0; }
+
+/* 上のタブ（記事・issue・インシデント）：X の上のタブと同じ形。スクロールしても時計の帯の下に残る */
+.tabs {
+  position: sticky;
+  top: calc(env(safe-area-inset-top) + var(--top-gap));
+  margin-top: var(--top-gap);
+  z-index: 4;
+  display: flex;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.tabs button { flex: 1; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-size: 0.94rem; min-height: var(--tap); }
+.tabs button[aria-selected="true"] { color: var(--fg); font-weight: 600; box-shadow: inset 0 -3px 0 var(--accent); }
+
+/* issue・インシデントの一覧 */
+.issue-list { display: flex; flex-direction: column; }
+.issue-row { display: flex; gap: 10px; align-items: flex-start; text-align: left; justify-content: flex-start; width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
+.issue-row .issue-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.issue-row .issue-title { font-size: 1rem; color: var(--fg); word-break: break-word; }
+.issue-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 0.8rem; color: var(--muted); }
+.label-dot { display: inline-flex; align-items: center; gap: 4px; }
+.label-dot::before { content: ''; width: 10px; height: 10px; background: var(--dot); flex: none; }
+.issue-time { font-size: 0.8rem; color: var(--muted); flex: none; }
+
+/* Issue の中身 */
+.sheet-form { display: flex; flex-direction: column; height: 100%; }
+.icon-button-space { width: var(--tap); flex: none; }
+.issue-detail-body { padding: 12px 16px 24px; }
+.issue-detail-body h2 { font-size: 1.2rem; margin: 4px 0 8px; }
+.issue-detail-body h3 { font-size: 0.9rem; color: var(--muted); margin: 16px 0 4px; }
+.issue-detail-body p { margin: 0; white-space: pre-wrap; word-break: break-word; }
+.issue-detail-links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; align-items: center; }
+.issue-detail-links a { min-height: var(--tap); display: inline-flex; align-items: center; }
+.row.flash { outline: 3px solid var(--accent); outline-offset: -3px; }

@@ -93,6 +93,12 @@ export function createFakeGitHub({ owner = 'home-sweet-tiramisu', repo = 'home-s
       flat.set(path, putBlob(Buffer.from(text)));
       refs.set('main', makeCommit(flat, 'other', [refs.get('main')]));
     },
+    // テストから Issue を直に足す・閉じる
+    addIssue({ title, labels, state = 'open', user = 'corgi-dog-dog', created_at, body = '' }) {
+      const number = issues.length + 1 + issueOffset;
+      issues.push({ number, title, labels, state, user: { login: user }, created_at: created_at || new Date(Date.UTC(2026, 11, 1, 0, 0, number)).toISOString(), body, html_url: `https://github.com/${owner}/${repo}/issues/${number}` });
+      return number;
+    },
     expire(token) {
       delete tokens[token];
     },
@@ -121,9 +127,20 @@ export function createFakeGitHub({ owner = 'home-sweet-tiramisu', repo = 'home-s
       const body = JSON.parse(init.body);
       if (!body.title) return json(422, { message: 'Validation Failed' });
       const number = issues.length + 1 + issueOffset;
-      const issue = { number, title: body.title, body: body.body, labels: body.labels, html_url: `https://github.com/${owner}/${repo}/issues/${number}` };
+      const issue = { number, title: body.title, body: body.body, labels: body.labels, state: 'open', user: { login: tokens[token] }, created_at: new Date(Date.UTC(2026, 11, 20, 3, 0, number)).toISOString(), html_url: `https://github.com/${owner}/${repo}/issues/${number}` };
       issues.push(issue);
       return json(201, issue);
+    }
+    if (method === 'GET' && u.pathname === `${repoBase}issues`) {
+      const state = u.searchParams.get('state') || 'open';
+      const want = (u.searchParams.get('labels') || '').split(',').filter(Boolean);
+      const COLORS = { マスト: 'd73a4a', ベター: 'fbca04', ナイス: '0e8a16', 定期: '1d76db', インシデント: '5319e7' };
+      const list = issues
+        .filter((i) => (state === 'all' ? true : (i.state || 'open') === state))
+        .filter((i) => want.every((w) => i.labels.includes(w)))
+        .map((i) => ({ ...i, state: i.state || 'open', labels: i.labels.map((n) => ({ name: n, color: COLORS[n] || 'cccccc' })) }))
+        .reverse();
+      return json(200, list);
     }
     if (method === 'GET' && u.pathname.startsWith(`${repoBase}contents/`)) {
       const path = decodeURIComponent(u.pathname.slice(`${repoBase}contents/`.length));

@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { CONFIG } from '../config.js';
 import { createGitHub } from '../src/github.js';
 import { draftFor } from '../src/issues.js';
+import { listOpenIssues } from '../src/issuelist.js';
 import { createIssueFrom, listFiles, publish, remove } from '../src/repo.js';
 import { createFakeGitHub } from './fake-github.mjs';
 
@@ -50,5 +51,19 @@ const root = JSON.parse(Buffer.from(out[`${base}/trees/main`].body, 'base64'));
 const dir = root.tree.find((e) => e.path === cfg.repo.dir);
 await record(`${base}/trees/${dir.sha}?recursive=1`);
 for (const f of (await listFiles(me, cfg.repo)).files) await record(`${base}/blobs/${f.sha}`, 'application/vnd.github.raw+json');
+// issue・インシデントのタブ：開いている Issue を足し、アプリと同じ URL で読んだ答えをとっておく
+fake.api.addIssue({ title: '換気扇の掃除', labels: ['定期'], user: HER, created_at: new Date(Date.UTC(2026, 11, 18)).toISOString(), body: '## やること\nフィルターを洗う\n\n## 前回やった日\n11月\n' });
+fake.api.addIssue({ title: '棚のぐらつきを直す', labels: ['ベター'], created_at: new Date(Date.UTC(2026, 11, 19, 12)).toISOString(), body: '## 概要\n本棚が揺れる\n\n## やらないと起きること\n倒れる\n\n## 期限\n年内\n' });
+fake.api.addIssue({ title: '閉じたIssue（出ないはず）', labels: ['マスト'], state: 'closed', created_at: new Date(Date.UTC(2026, 11, 21)).toISOString() });
+const recordingFetch = async (url, init) => {
+  const res = await fake.fetch(url, init);
+  const u = new URL(url);
+  const buf = Buffer.from(await res.clone().arrayBuffer());
+  out[`${decodeURIComponent(u.pathname)}${u.search}`] = { status: res.status, body: buf.toString('base64') };
+  return res;
+};
+const rec = createGitHub({ token: 'preview', owner: cfg.repo.owner, repo: cfg.repo.name, fetch: recordingFetch });
+await listOpenIssues(rec, 'issue');
+await listOpenIssues(rec, 'incident');
 writeFileSync(new URL('./ui-fixture.json', import.meta.url), JSON.stringify({ users: cfg.users, responses: out }));
 console.log(`test/ui-fixture.json: ${Object.keys(out).length} 件`);

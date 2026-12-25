@@ -90,6 +90,9 @@ export function createGitHub({ token, owner, repo, fetch: fetchImpl = globalThis
     createCommit: (message, tree, parents) => request('POST', `${repoBase}/git/commits`, { body: { message, tree, parents } }),
     // ある時点のファイルの中身と sha。中身は base64
     getContent: (path, ref) => request('GET', `${repoBase}/contents/${encodePath(path)}?ref=${encodeURIComponent(ref)}`),
+    // 開いている Issue の一覧。新しい順に100件まで
+    listIssues: ({ state = 'open', labels = '' } = {}) =>
+      request('GET', `${repoBase}/issues?state=${encodeURIComponent(state)}&labels=${encodeURIComponent(labels)}&sort=created&direction=desc&per_page=100`),
     createIssue: (title, body, labels) => request('POST', `${repoBase}/issues`, { body: { title, body, labels } }),
     updateRef: (branch, sha) =>
       request('PATCH', `${repoBase}/git/refs/heads/${encodePath(branch)}`, { body: { sha, force: false } }),

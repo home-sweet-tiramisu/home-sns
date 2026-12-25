@@ -46,7 +46,13 @@
 
   <section id="main" class="screen" hidden>
     <div class="top-cover" aria-hidden="true"></div>
+    <nav id="tabs" class="tabs" role="tablist" aria-label="表示の切り替え">
+      <button id="tab-posts" type="button" role="tab" data-tab="posts" aria-selected="true" aria-controls="view-posts">記事</button>
+      <button id="tab-issue" type="button" role="tab" data-tab="issue" aria-selected="false" aria-controls="view-issue">issue</button>
+      <button id="tab-incident" type="button" role="tab" data-tab="incident" aria-selected="false" aria-controls="view-incident">インシデント</button>
+    </nav>
     <div id="ptr" class="ptr" aria-hidden="true"><span class="spinner"></span></div>
+    <div id="view-posts" role="tabpanel" aria-labelledby="tab-posts">
     <div id="list-error" class="notice" hidden>
       <p id="list-error-message" class="error"></p>
       <button id="list-error-retry" type="button">やり直す</button>
@@ -59,6 +65,17 @@
       <button id="more-error-retry" type="button">やり直す</button>
     </div>
     <div id="sentinel"></div>
+    </div>
+    <div id="view-issue" class="issue-view" role="tabpanel" aria-labelledby="tab-issue" hidden>
+      <div class="notice list-error" hidden><p class="error"></p><button type="button" class="retry">やり直す</button></div>
+      <p class="empty center muted" hidden>まだIssueがありません。</p>
+      <div class="issue-list"></div>
+    </div>
+    <div id="view-incident" class="issue-view" role="tabpanel" aria-labelledby="tab-incident" hidden>
+      <div class="notice list-error" hidden><p class="error"></p><button type="button" class="retry">やり直す</button></div>
+      <p class="empty center muted" hidden>まだインシデントがありません。</p>
+      <div class="issue-list"></div>
+    </div>
     <button id="settings" type="button" class="fab-left icon-button plain" data-icon="gearFill" aria-label="設定"></button>
     <button id="new-post" type="button" class="fab-right icon-button plain" data-icon="composeFill" aria-label="書く"></button>
   </section>
@@ -142,6 +159,25 @@
     </div>
     <p class="app-version"></p>
     <input id="icon-file" type="file" accept="image/*" hidden>
+  </dialog>
+
+  <dialog id="issue-detail" class="sheet full" aria-labelledby="issue-detail-title">
+    <div class="sheet-form">
+      <header class="bar sheet-bar">
+        <button id="issue-detail-close" type="button" class="icon-button plain" data-icon="close" aria-label="閉じる"></button>
+        <strong id="issue-detail-number" class="bar-title"></strong>
+        <span class="icon-button-space" aria-hidden="true"></span>
+      </header>
+      <div class="sheet-body issue-detail-body">
+        <h2 id="issue-detail-title"></h2>
+        <div id="issue-detail-meta" class="issue-meta"></div>
+        <div id="issue-detail-sections"></div>
+        <div class="issue-detail-links">
+          <button id="issue-detail-post" type="button" hidden>元の記事を見る</button>
+          <a id="issue-detail-github" target="_blank" rel="noopener">GitHubで開く</a>
+        </div>
+      </div>
+    </div>
   </dialog>
 
   <dialog id="cropper" class="cropper" aria-label="アイコンを変更">

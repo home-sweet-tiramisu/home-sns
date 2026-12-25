@@ -219,6 +219,48 @@ try {
   console.log('写真の拡大', JSON.stringify(viewerCheck));
   if (!viewerCheck.open || viewerCheck.focused !== '閉じる' || viewerCheck.hasX || !viewerCheck.closed) problems.push('写真の拡大の閉じ方');
 
+  // 上のタブ：issue・インシデントの一覧、Issue の中身、記事に戻ったときのスクロール位置
+  const tabCheck = await evaluate(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.scrollTo(0, 600); await sleep(100);
+    const before = Math.round(scrollY);
+    document.getElementById('tab-issue').click(); await sleep(600);
+    const issues = [...document.querySelectorAll('#view-issue .issue-row .issue-title')].map((e) => e.textContent);
+    const meta = document.querySelector('#view-issue .issue-row .issue-meta')?.textContent;
+    const postsHidden = document.getElementById('view-posts').hidden;
+    const rowWithPost = [...document.querySelectorAll('#view-issue .issue-row')].find((r) => r.textContent.includes('朝ごはんの材料'));
+    rowWithPost.click(); await sleep(200);
+    const detail = { open: document.getElementById('issue-detail').open, number: document.getElementById('issue-detail-number').textContent, headings: [...document.querySelectorAll('#issue-detail-sections h3')].map((h) => h.textContent), text: document.getElementById('issue-detail-sections').textContent, github: document.getElementById('issue-detail-github').href, post: !document.getElementById('issue-detail-post').hidden };
+    document.getElementById('issue-detail-close').click();
+    document.getElementById('tab-incident').click(); await sleep(600);
+    const incidents = [...document.querySelectorAll('#view-incident .issue-row .issue-title')].map((e) => e.textContent);
+    document.getElementById('tab-posts').click(); await sleep(200);
+    const after = Math.round(scrollY);
+    return { before, after, issues, meta, postsHidden, detail, incidents };
+  })()`);
+  console.log('タブ', JSON.stringify(tabCheck));
+  if (tabCheck.before !== tabCheck.after) problems.push('記事に戻ったときのスクロール位置');
+  if (tabCheck.issues.some((t) => t.includes('閉じた')) || tabCheck.issues.length < 3) problems.push('issue の一覧');
+  if (tabCheck.incidents.join() !== '卵を落とした') problems.push('インシデントの一覧');
+  if (tabCheck.detail.text.includes('null')) problems.push('Issue の中身に null');
+  if (!tabCheck.detail.open || !tabCheck.detail.github.includes('/issues/') || !tabCheck.detail.post) problems.push('Issue の中身');
+  // issue のタブで読めないとき
+  const issueFail = await evaluate(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    document.getElementById('tab-issue').click(); await sleep(200);
+    window.__fail = true;
+    document.querySelector('#view-issue .retry').click(); await sleep(400);
+    const shown = !document.querySelector('#view-issue .list-error').hidden;
+    const msg = document.querySelector('#view-issue .list-error .error').textContent;
+    window.__fail = false;
+    document.querySelector('#view-issue .retry').click(); await sleep(400);
+    const back = document.querySelectorAll('#view-issue .issue-row').length;
+    document.getElementById('tab-posts').click(); await sleep(100);
+    return { shown, msg, back };
+  })()`);
+  console.log('issue のタブで読めないとき', JSON.stringify(issueFail));
+  if (!issueFail.shown || !issueFail.back) problems.push('issue のタブの読めないときの表示');
+
   // 一番下までスクロールして続きを読む
   await evaluate('window.scrollTo(0, document.body.scrollHeight)');
   await sleep(1500);

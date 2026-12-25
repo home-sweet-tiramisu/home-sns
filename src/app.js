@@ -11,6 +11,7 @@ import { exactTime, relativeTime } from './time.js';
 import { dateOfId, iconPath } from './names.js';
 import { INCIDENT, draftFor, issueUrl, parseIssueNumbers } from './issues.js';
 import { createIssueFrom, listFiles, publish, remove, setIcon } from './repo.js';
+import { issueRow, issueSections, labelColor, listOpenIssues } from './issuelist.js';
 import { buildThreads, page, replyRowIndex, threadRows, threadTextFiles } from './timeline.js';
 
 const TOKEN_KEY = 'home-sns-token';
@@ -30,6 +31,9 @@ const state = {
   compose: null, // { replyTo, photos: File[] }
   issue: null, // { file, entry, kind }
   menu: null, // その他のメニューを開いた行 { file, entry }
+  tab: 'posts', // 上のタブ：posts・issue・incident
+  scrollOf: { posts: 0, issue: 0, incident: 0 }, // タブを切り替えても位置を覚えておく
+  issueLoaded: { issue: false, incident: false },
 };
 
 // ---- 小さな道具 ----
@@ -264,7 +268,7 @@ function renderRow(row, thread, canReply) {
   if (canReply) {
     parts.push(el('div', { class: 'actions' }, iconButton({ class: 'icon-button plain reply', 'aria-label': '返信', onclick: () => openCompose({ id: file.id, rootId: thread.rootId, author: file.author }) }, iconSvg('reply'))));
   }
-  return el('div', { class: cls, style: userColorStyle(file.author) }, parts);
+  return el('div', { class: cls, style: userColorStyle(file.author), 'data-id': file.id }, parts);
 }
 
 function photoFilesOf(file, entry) {
@@ -476,6 +480,7 @@ async function sendIssue(ev) {
     const res = await createIssueFrom(state.gh, CONFIG, { target: file, draft });
     $('#issue').close();
     toast(`Issue #${res.number}を作成しました。`);
+    state.issueLoaded.issue = state.issueLoaded.incident = false;
     await refresh();
   } catch (e) {
     const msg = e.issueNumber && !/^Issue #/.test(e.message) ? `Issue #${e.issueNumber}は作成しましたが、記事に番号を書き足せませんでした。${e.message}` : e.message || String(e);
@@ -614,6 +619,102 @@ function wireCropper() {
   });
 }
 
+// ---- 上のタブ：記事・issue・インシデント ----
+
+function switchTab(tab) {
+  if (tab === state.tab) return;
+  state.scrollOf[state.tab] = scrollY;
+  state.tab = tab;
+  for (const b of document.querySelectorAll('#tabs [role="tab"]')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+  for (const t of ['posts', 'issue', 'incident']) $(`#view-${t}`).hidden = t !== tab;
+  if (tab !== 'posts' && !state.issueLoaded[tab]) loadIssueTab(tab);
+  requestAnimationFrame(() => scrollTo(0, state.scrollOf[tab] || 0));
+}
+
+function refreshCurrent() {
+  return state.tab === 'posts' ? refresh() : loadIssueTab(state.tab);
+}
+
+async function loadIssueTab(tab) {
+  const view = $(`#view-${tab}`);
+  const err = view.querySelector('.list-error');
+  const empty = view.querySelector('.empty');
+  const list = view.querySelector('.issue-list');
+  err.hidden = true;
+  try {
+    const issues = await listOpenIssues(state.gh, tab);
+    list.replaceChildren(...issues.map((it) => renderIssueRow(it, tab)));
+    empty.hidden = issues.length > 0;
+    state.issueLoaded[tab] = true;
+  } catch (e) {
+    if (e instanceof AuthError) return handleError(e);
+    console.error(e);
+    list.replaceChildren();
+    empty.hidden = true;
+    const what = tab === 'incident' ? 'インシデント' : 'Issue';
+    err.querySelector('.error').textContent = `${what}を読み込めませんでした。${e.message || ''}`;
+    err.hidden = false;
+  }
+}
+
+function issueTime(date) {
+  return el('time', { class: 'issue-time', datetime: date.toISOString(), title: exactTime(date, CONFIG.utcOffsetMinutes) }, relativeTime(date, new Date(), CONFIG.utcOffsetMinutes));
+}
+
+function labelDots(labels) {
+  return labels.map((l) => el('span', { class: 'label-dot', style: `--dot:${labelColor(l.color)}` }, l.name));
+}
+
+function renderIssueRow(it, tab) {
+  const r = issueRow(it, tab);
+  return el(
+    'button',
+    { type: 'button', class: 'issue-row', onclick: () => openIssueDetail(it, tab) },
+    avatar(r.author),
+    el('span', { class: 'issue-main' }, el('span', { class: 'issue-title' }, r.title), el('span', { class: 'issue-meta' }, labelDots(r.labels), `#${r.number}`)),
+    issueTime(r.created),
+  );
+}
+
+// Issue の中身を読む画面。閉じる・書き換えるなどの操作は置かない
+function openIssueDetail(it, tab) {
+  const r = issueRow(it, tab);
+  $('#issue-detail-number').textContent = `Issue #${r.number}`;
+  $('#issue-detail-title').textContent = r.title;
+  $('#issue-detail-meta').replaceChildren(avatar(r.author), ...labelDots(r.labels), issueTime(r.created));
+  $('#issue-detail-sections').replaceChildren(
+    ...issueSections(it.body)
+      .flatMap((sec) => [sec.heading ? el('h3', {}, sec.heading) : null, sec.text ? el('p', {}, sec.text) : null])
+      .filter(Boolean), // replaceChildren は null を「null」という字にしてしまうので除く
+  );
+  $('#issue-detail-github').href = r.url;
+  // 元の記事：番号が書き足された記事か返信が、読み込んだ中にあれば、そこへ飛べるようにする
+  const post = findPostOfIssue(r.number);
+  const b = $('#issue-detail-post');
+  b.hidden = !post;
+  b.onclick = () => {
+    $('#issue-detail').close();
+    switchTab('posts');
+    requestAnimationFrame(() => {
+      const row = document.querySelector(`#timeline .row[data-id="${post}"]`);
+      if (!row) return;
+      row.scrollIntoView({ block: 'center' });
+      row.classList.add('flash');
+      setTimeout(() => row.classList.remove('flash'), 1500);
+    });
+  };
+  $('#issue-detail').showModal();
+}
+
+function findPostOfIssue(number) {
+  for (const [path, entry] of state.entries) {
+    if (!parseIssueNumbers(entry?.issue).includes(number)) continue;
+    const f = state.filesByPath.get(path);
+    if (f && document.querySelector(`#timeline .row[data-id="${f.id}"]`)) return f.id;
+  }
+  return null;
+}
+
 // ---- 引っ張って読み直す ----
 // ホーム画面のアプリではブラウザの引っ張りが効かないので、ここで作る
 
@@ -645,7 +746,7 @@ function wirePullToRefresh() {
     }
     ptr.style.height = '48px';
     ptr.classList.add('spinning');
-    await refresh();
+    await refreshCurrent();
     ptr.classList.remove('spinning', 'ready');
     ptr.style.height = '0px';
   });
@@ -734,6 +835,9 @@ function wire() {
   // 触った入力欄が見えるよう、シートの中だけをスクロールする。後ろの画面は動かさない。
   // キーボードは触ったあと少し遅れて出るので、見えている範囲が変わったときにも直す
   document.addEventListener('focusin', (ev) => setTimeout(() => keepFocusedVisible(ev.target), 300));
+  for (const b of document.querySelectorAll('#tabs [role="tab"]')) b.addEventListener('click', () => switchTab(b.dataset.tab));
+  for (const t of ['issue', 'incident']) $(`#view-${t} .retry`).addEventListener('click', () => loadIssueTab(t));
+  $('#issue-detail-close').addEventListener('click', () => $('#issue-detail').close());
   $('#issue-form').addEventListener('submit', sendIssue);
   $('#issue-cancel').addEventListener('click', () => $('#issue').close());
   for (const b of document.querySelectorAll('#issue-choose button')) b.addEventListener('click', () => showIssueDraft(b.dataset.kind));
@@ -767,5 +871,6 @@ wireCropper();
 // 日時の「5分」などを、開いている間も1分おきに直す
 setInterval(() => {
   for (const b of document.querySelectorAll('.time:not(.exact)')) updateTime(b);
+  for (const t of document.querySelectorAll('.issue-time')) t.textContent = relativeTime(new Date(t.getAttribute('datetime')), new Date(), CONFIG.utcOffsetMinutes);
 }, 60000);
 start();

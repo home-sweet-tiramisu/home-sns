@@ -198,10 +198,10 @@ test('彼女のアカウント 8c6fwpvwgt-droid が使える人に入り、水�
 });
 
 test('時計の帯は地の色で固定して塗り、その下に少し余白を取る', () => {
-  assert.match(html, /<section id="main"[^>]*>\s*<div class="top-cover" aria-hidden="true"><\/div>\s*<div id="ptr"/);
+  assert.match(html, /<section id="main"[^>]*>\s*<div class="top-cover" aria-hidden="true"><\/div>\s*<nav id="tabs"/);
   assert.match(css, /\.top-cover \{[^}]*position: fixed;[^}]*top: 0;[^}]*height: calc\(env\(safe-area-inset-top\) \+ var\(--top-gap\)\);[^}]*background: var\(--bg\);/);
   assert.match(css, /--top-gap: 8px;/);
-  assert.match(css, /\.ptr \{ margin-top: var\(--top-gap\); \}/);
+  assert.match(css, /\.tabs \{[^}]*position: sticky;[^}]*top: calc\(env\(safe-area-inset-top\) \+ var\(--top-gap\)\);[^}]*background: var\(--bg\);/);
 });
 
 test('入力欄は iPhone で拡大されず、iPhone の見た目を消し、キーボードが出たら見えている範囲に合わせる', () => {
@@ -215,4 +215,15 @@ test('入力欄は iPhone で拡大されず、iPhone の見た目を消し、�
   assert.match(css, /\.sheet\.bottom \{[^}]*bottom: var\(--vvb, 0px\);/);
   const app = read('src/app.js');
   assert.match(app, /vv\.addEventListener\('resize', setVv\);\s*vv\.addEventListener\('scroll', setVv\);/);
+});
+
+test('上のタブは記事・issue・インシデントの3つ', () => {
+  const tabs = [...html.matchAll(/<button id="tab-([a-z]+)" type="button" role="tab" data-tab="([a-z]+)"[^>]*>([^<]+)<\/button>/g)].map((m) => m[3]);
+  assert.deepEqual(tabs, ['記事', 'issue', 'インシデント']);
+  assert.match(html, /まだIssueがありません。/);
+  assert.match(html, /まだインシデントがありません。/);
+  // Issue の画面には、閉じる・書き換えるボタンを置かない
+  const detail = /<dialog id="issue-detail"[\s\S]*?<\/dialog>/.exec(html)[0];
+  assert.doesNotMatch(detail, />(閉じる|編集|削除|書き換え)</);
+  assert.match(detail, /GitHubで開く/);
 });
