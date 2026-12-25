@@ -33,7 +33,7 @@ const SHAPES = {
   key: '<circle cx="8" cy="15" r="3.8"/>' + path('M10.8 12.3L19 4.2M16 7.2l2.3 2.3M14 9.2l1.8 1.8'),
 };
 
-// 塗りつぶしの歯車（gearshape.fill）。8枚の歯と、真ん中の穴を、計算で描く
+// 塗りつぶしの歯車（gearshape.fill）。8枚の歯と、真ん中の穴の輪を、計算で描く
 function gearFillPath() {
   const teeth = 8;
   const R = 10.5; // 歯の先
@@ -47,8 +47,8 @@ function gearFillPath() {
     }
   }
   const outer = `M${pts.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join('L')}Z`;
-  const hole = 'M12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8Z';
-  return `<path d="${outer}${hole}" fill="currentColor" stroke="none" fill-rule="evenodd"/>`;
+  // 白で塗り、黒の枠線を付ける。真ん中の穴も白で埋め、下の字が透けないようにする。夜も同じ色
+  return `<path d="${outer}" fill="#fff" stroke="#000"/><circle cx="12" cy="12" r="3.4" fill="#fff" stroke="#000"/>`;
 }
 SHAPES.gearFill = gearFillPath();
 

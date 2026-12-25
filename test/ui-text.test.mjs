@@ -168,9 +168,23 @@ test('写真の拡大に×はなく、画面全体が読み上げで「閉じる
   assert.match(read('src/app.js'), /\$\('#viewer'\)\.addEventListener\('click', \(\) => \$\('#viewer'\)\.close\(\)\)/);
 });
 
-test('上の帯はなく、設定は左下に塗りつぶしの歯車で浮かせる', () => {
+test('上の帯はなく、設定は左下に塗りつぶしの歯車で浮かせる', async () => {
   assert.doesNotMatch(html, /<header class="bar">\s*<span id="me"/);
   assert.match(html, /<button id="settings" type="button" class="fab-left icon-button plain" data-icon="gearFill" aria-label="設定"><\/button>/);
-  assert.match(css, /\.fab-left \{[^}]*left: calc\(16px \+ env\(safe-area-inset-left\)\);[^}]*bottom: calc\(16px \+ env\(safe-area-inset-bottom\)\);[^}]*width: 56px;[^}]*height: 56px;[^}]*color: var\(--fg\);/);
+  assert.match(css, /\.fab-left \{[^}]*left: calc\(16px \+ env\(safe-area-inset-left\)\);[^}]*bottom: calc\(16px \+ env\(safe-area-inset-bottom\)\);[^}]*width: 56px;[^}]*height: 56px;/);
+  const { iconSvg } = await import('../src/icons.js');
+  // 歯車は白で塗り、黒の枠線。穴も白で埋める（夜も同じ）
+  const gear = iconSvg('gearFill');
+  assert.equal((gear.match(/fill="#fff"/g) || []).length, 2);
+  assert.equal((gear.match(/stroke="#000"/g) || []).length, 2);
+  assert.doesNotMatch(gear, /evenodd/);
   assert.match(css, /body \{[^}]*padding: env\(safe-area-inset-top\)/);
+});
+
+test('彼女のアカウント 8c6fwpvwgt-droid が使える人に入り、水色になる', async () => {
+  const { findUser } = await import('../src/auth.js');
+  const u = findUser(CONFIG.users, '8c6fwpvwgt-droid');
+  assert.equal(u?.color, '#d8ecfb');
+  assert.equal(findUser(CONFIG.users, 'corgi-dog-dog')?.color, '#dcf3dc');
+  assert.ok(!CONFIG.users.some((x) => x.login === 'kanojo-test'), '仮の名前は config.js に入れない');
 });
