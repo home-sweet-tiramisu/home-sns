@@ -136,14 +136,15 @@ test('配り直したら新しい画面になる：HTTPキャッシュを通さ�
 
 
 test('アイコンは全部、同じ枠・同じ線の太さ・文字の色で描く。HTML に直に書いた SVG はない', async () => {
-  const { iconSvg, ICON_NAMES, THICK } = await import('../src/icons.js');
+  const { iconSvg, ICON_NAMES, THICK, THIN } = await import('../src/icons.js');
+  assert.deepEqual(THIN, ['gearFill', 'composeFill']);
   // 返信の＋だけは、ユーザーの指示で太い線にする
   assert.deepEqual(THICK, ['reply']);
   assert.match(iconSvg('reply'), /stroke-width="2.5"/);
   for (const n of ICON_NAMES) {
     const svg = iconSvg(n);
     assert.match(svg, /viewBox="0 0 24 24"/);
-    if (!THICK.includes(n)) assert.match(svg, /stroke-width="1.75"/);
+    if (!THICK.includes(n) && !THIN.includes(n)) assert.match(svg, /stroke-width="1.75"/);
     assert.match(svg, /stroke="currentColor"/);
     assert.match(svg, /aria-hidden="true"/);
     assert.doesNotMatch(svg.replace(/^<svg[^>]*>/, ''), /stroke-width=/, `${n} だけ太さが違う`);
@@ -171,13 +172,20 @@ test('写真の拡大に×はなく、画面全体が読み上げで「閉じる
 test('上の帯はなく、設定は左下に塗りつぶしの歯車で浮かせる', async () => {
   assert.doesNotMatch(html, /<header class="bar">\s*<span id="me"/);
   assert.match(html, /<button id="settings" type="button" class="fab-left icon-button plain" data-icon="gearFill" aria-label="設定"><\/button>/);
-  assert.match(css, /\.fab-left \{[^}]*left: calc\(16px \+ env\(safe-area-inset-left\)\);[^}]*bottom: calc\(16px \+ env\(safe-area-inset-bottom\)\);[^}]*width: 56px;[^}]*height: 56px;/);
+  assert.match(css, /\.fab-left \{ left: calc\(16px \+ env\(safe-area-inset-left\)\); \}/);
+  assert.match(css, /\.fab-right \{ right: calc\(16px \+ env\(safe-area-inset-right\)\); \}/);
   const { iconSvg } = await import('../src/icons.js');
   // 歯車は白で塗り、黒の枠線。穴も白で埋める（夜も同じ）
-  const gear = iconSvg('gearFill');
-  assert.equal((gear.match(/fill="#fff"/g) || []).length, 2);
-  assert.equal((gear.match(/stroke="#000"/g) || []).length, 2);
-  assert.doesNotMatch(gear, /evenodd/);
+  // 歯車と書くは、白の塗りに細い枠線（--fab-line、チャコールグレー）。穴も白で埋める
+  for (const n of ['gearFill', 'composeFill']) {
+    const svg = iconSvg(n);
+    assert.ok((svg.match(/fill="#fff"/g) || []).length >= 2, n);
+    assert.match(svg, /stroke-width="1.1"/, n);
+    assert.doesNotMatch(svg, /evenodd/);
+  }
+  assert.match(html, /<button id="new-post" type="button" class="fab-right icon-button plain" data-icon="composeFill" aria-label="書く"><\/button>/);
+  assert.match(css, /--fab-line: #36454f;/);
+  assert.match(css, /\.fab-left, \.fab-right \{[^}]*bottom: calc\(16px \+ env\(safe-area-inset-bottom\)\);[^}]*width: 56px;[^}]*height: 56px;[^}]*color: var\(--fab-line\);/);
   assert.match(css, /body \{[^}]*padding: env\(safe-area-inset-top\)/);
 });
 

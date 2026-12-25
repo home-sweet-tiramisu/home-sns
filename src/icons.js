@@ -47,14 +47,20 @@ function gearFillPath() {
     }
   }
   const outer = `M${pts.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join('L')}Z`;
-  // 白で塗り、黒の枠線を付ける。真ん中の穴も白で埋め、下の字が透けないようにする。夜も同じ色
-  return `<path d="${outer}" fill="#fff" stroke="#000"/><circle cx="12" cy="12" r="3.4" fill="#fff" stroke="#000"/>`;
+  // 白で塗り、細い枠線を付ける。枠線の色は文字の色（currentColor）で、CSS の --fab-line から取る。
+  // 真ん中の穴も白で埋め、下の字が透けないようにする
+  return `<path d="${outer}" fill="#fff"/><circle cx="12" cy="12" r="3.4" fill="#fff"/>`;
 }
 SHAPES.gearFill = gearFillPath();
 
-// 線の太さ。ふつうは 1.75（SF Symbols の regular に近い）。返信の＋だけ太くする
+// 塗りつぶしの「書く」（square.and.pencil.fill に近い形）。歯車と同じ白の塗りと細い枠線
+SHAPES.composeFill =
+  path('M11 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V13', 'fill="#fff"') +
+  path('M17.6 3.6a1.9 1.9 0 0 1 2.7 2.7L12 14.6l-3.5.9.9-3.5z', 'fill="#fff"');
+
+// 線の太さ。ふつうは 1.75（SF Symbols の regular に近い）。返信の＋だけ太く、浮かせた2つのボタンは細くする
 export const STROKE = 1.75;
-const WIDTH = { reply: 2.5 };
+const WIDTH = { reply: 2.5, gearFill: 1.1, composeFill: 1.1 };
 
 export function iconSvg(name) {
   const shape = SHAPES[name];
@@ -63,7 +69,8 @@ export function iconSvg(name) {
 }
 
 export const ICON_NAMES = Object.keys(SHAPES);
-export const THICK = Object.keys(WIDTH);
+export const THICK = Object.keys(WIDTH).filter((n) => WIDTH[n] > STROKE);
+export const THIN = Object.keys(WIDTH).filter((n) => WIDTH[n] < STROKE);
 
 // data-icon の付いた要素に絵を入れる。文字があれば、文字の前に絵を置く
 export function fillIcons(root) {

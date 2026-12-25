@@ -13,6 +13,7 @@
   --btn-bg: #ffffff;
   --deleted-bg: #ececec;
   --compose-bg: #fff6c2;
+  --fab-line: #36454f; /* 浮かせた2つのボタンの枠線。チャコールグレー */
   --backdrop: rgba(0, 0, 0, 0.4);
   --tap: 44px;
 
@@ -42,6 +43,7 @@
     --btn-bg: #2c2c2e;
     --deleted-bg: #2a2a2a;
     --compose-bg: #3a3418;
+    --fab-line: #36454f; /* 夜も同じ。白の塗りが暗い地の上で見え、枠線は白の縁取りになる */
     --backdrop: rgba(0, 0, 0, 0.6);
   }
 }
@@ -167,21 +169,6 @@ button.primary { background: var(--accent); color: var(--on-accent); border-colo
 .actions button { font-size: 0.85rem; }
 
 
-.fab {
-  position: fixed;
-  right: calc(16px + env(safe-area-inset-right));
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  width: 56px;
-  height: 56px;
-  aspect-ratio: 1;
-  flex: none;
-  border-radius: var(--radius-round);
-  padding: 0;
-  background: var(--accent);
-  color: var(--on-accent);
-  border: 0;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-}
 
 /* 書く画面・下書きの画面。キーボードが出ると --vvh（見えている高さ）が縮み、中身はその中でスクロールする */
 dialog { border: 0; padding: 0; color: var(--fg); background: var(--surface); }
@@ -213,7 +200,7 @@ dialog::backdrop { background: var(--backdrop); }
 /* 丸いもの・正方形のものは、幅と高さを固定して潰れたり伸びたりしないようにする */
 .icon-button { padding: 0; width: var(--tap); height: var(--tap); min-height: 0; aspect-ratio: 1; flex: none; }
 .icon-button.plain { border: 0; background: transparent; color: var(--fg); }
-.icon-button.round, .fab { border-radius: var(--radius-round); }
+.icon-button.round { border-radius: var(--radius-round); }
 .actions .icon-button.plain { color: var(--muted); }
 
 /* 書く画面：下から出て、中身に合った高さ */
@@ -295,7 +282,6 @@ dialog::backdrop { background: var(--backdrop); }
 }
 
 .app-version:empty { display: none; }
-.fab.icon-button { width: 56px; height: 56px; }
 
 /* アイコンの切り抜き：画面いっぱい。真ん中の丸い枠の外は暗くする */
 .cropper { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; inset: 0; background: #000; color: #fff; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
@@ -310,17 +296,20 @@ dialog::backdrop { background: var(--backdrop); }
 .crop-foot { flex: none; padding: 16px 24px 24px; }
 #crop-zoom { width: 100%; min-height: var(--tap); accent-color: #fff; }
 
-/* 設定：左下に浮かせる。地は付けず、塗りつぶしの歯車を字の色で描き、薄い影で重なっても見えるようにする */
-.fab-left {
+/* 左下の設定と右下の書く：同じ見た目で左右対称に浮かせる。
+   地は付けず、白で塗った絵に細い枠線（--fab-line）と薄い影を付け、記事に重なっても見えるようにする */
+.fab-left, .fab-right {
   position: fixed;
-  left: calc(16px + env(safe-area-inset-left));
   bottom: calc(16px + env(safe-area-inset-bottom));
   width: 56px;
   height: 56px;
+  color: var(--fab-line);
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
   z-index: 3;
 }
-.fab-left .icon { width: 2rem; height: 2rem; }
+.fab-left { left: calc(16px + env(safe-area-inset-left)); }
+.fab-right { right: calc(16px + env(safe-area-inset-right)); }
+.fab-left .icon, .fab-right .icon { width: 2rem; height: 2rem; }
 .action-group .avatar-wrap { order: 2; padding: 1px; }
 .action-group .avatar { width: 28px; height: 28px; }
 #timeline { padding-top: 8px; }
