@@ -92,6 +92,14 @@ try {
     const s = await send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(shot, Buffer.from(s.result.data, 'base64'));
     console.log('スクリーンショット', shot);
+    // 書く画面も撮る
+    await evaluate("document.getElementById('new-post').click()");
+    await sleep(300);
+    const r = await evaluate("(() => { const b = document.getElementById('compose').getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; })()");
+    const c = await send('Page.captureScreenshot', { format: 'png', clip: { ...r, scale: 1 } });
+    const composeShot = shot.replace(/\.png$/, '-compose.png');
+    writeFileSync(composeShot, Buffer.from(c.result.data, 'base64'));
+    console.log('スクリーンショット', composeShot);
   }
   ws.close();
 } finally {

@@ -261,7 +261,7 @@ function openCompose(replyTo = null) {
 }
 
 function sendLabel() {
-  return state.compose?.replyTo ? '返信する' : '投稿する';
+  return state.compose?.replyTo ? '返信する' : '投稿';
 }
 
 function renderComposePhotos() {

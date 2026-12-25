@@ -57,14 +57,14 @@
   <dialog id="compose">
     <form id="compose-form" method="dialog">
       <header class="bar">
-        <button id="compose-cancel" type="button">やめる</button>
-        <strong id="compose-title"></strong>
-        <button id="compose-send" type="submit">投稿する</button>
+        <strong id="compose-title" class="bar-title"></strong>
+        <button id="compose-send" type="submit">投稿</button>
+        <button id="compose-cancel" type="button" class="close" aria-label="閉じる">×</button>
       </header>
       <textarea id="compose-body" rows="6" placeholder="今日のこと"></textarea>
       <div id="compose-photos" class="thumbs"></div>
       <div class="compose-foot">
-        <label id="compose-add" class="button">写真を足す<input id="compose-file" type="file" accept="image/*" multiple hidden></label>
+        <label id="compose-add" class="button">写真を添付<input id="compose-file" type="file" accept="image/*" multiple hidden></label>
         <span id="compose-count" class="muted"></span>
       </div>
       <p id="compose-error" class="error"></p>
