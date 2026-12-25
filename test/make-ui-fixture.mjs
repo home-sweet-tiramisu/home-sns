@@ -31,8 +31,8 @@ const { files } = await listFiles(me, cfg.repo);
 await remove(me, cfg, { login: ME, target: files.find((f) => f.id === c.id && f.kind === 'post'), files });
 {
   const t0 = (await listFiles(me, cfg.repo)).files.find((f) => f.id === a.id && f.kind === 'post');
-  await createIssueFrom(me, cfg, { target: t0, draft: draftFor('マスト', t0, { body: '朝ごはん' }) });
-  await createIssueFrom(her, cfg, { target: t0, draft: draftFor('インシデント', t0, { body: '朝ごはん' }) });
+  await createIssueFrom(me, cfg, { target: t0, draft: { ...draftFor('マスト', t0, { body: '朝ごはん' }), title: '朝ごはんの材料を買う', summary: '卵がない' } });
+  await createIssueFrom(her, cfg, { target: t0, draft: { ...draftFor('インシデント', t0, { body: '朝ごはん' }), title: '卵を落とした', summary: '台所で1個', severity: '低' } });
 }
 for (let i = 0; i < 40; i++) await publish(i % 2 ? her : me, cfg, { login: i % 2 ? HER : ME, body: `古い記事 ${i}`, now: new Date(Date.UTC(2026, 10, 1 + (i % 28), i % 24, 0, 0)) });
 

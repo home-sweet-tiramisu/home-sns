@@ -31,18 +31,21 @@ const TEMPLATE_HEADINGS = ['## 概要', '## やらないと起きること', '##
 const INCIDENT_HEADINGS = ['## 概要', '## 元の記事の日時', '## 重要度', '## コメント'];
 const headings = (body) => body.split('\n').filter((l) => l.startsWith('## '));
 
-test('本文はひな形の見出しどおりになり、概要に元の本文が入る', () => {
+test('下書きのタイトルと概要は空で始め、本文はひな形の見出しどおりになる', () => {
   const file = { id: '2026-12-24_153000_corgi-dog-dog' };
   const entry = { body: '洗面所の電球が切れた\n2行目' };
   for (const kind of ISSUE_KINDS) {
     const d = draftFor(kind, file, entry);
-    assert.equal(d.title, '洗面所の電球が切れた');
-    const body = buildIssueBody({ ...d, consequence: '暗い', deadline: '12/31' });
+    assert.equal(d.title, '', '記事の内容を入れない');
+    assert.equal(d.summary, '', '記事の内容を入れない');
+    const body = buildIssueBody({ ...d, summary: '洗面所の電球が切れた\n2行目', consequence: '暗い', deadline: '12/31' });
     assert.deepEqual(headings(body), TEMPLATE_HEADINGS);
     assert.equal(body, '## 概要\n洗面所の電球が切れた\n2行目\n\n## やらないと起きること\n暗い\n\n## 期限\n12/31\n');
   }
   const inc = draftFor('インシデント', file, entry);
-  assert.equal(inc.originalTime, '2026-12-24 15:30');
+  assert.equal(inc.title, '');
+  assert.equal(inc.summary, '');
+  assert.equal(inc.originalTime, '2026-12-24 15:30', '元の記事の日時だけは入れる');
   assert.deepEqual(headings(buildIssueBody({ ...inc, severity: '中' })), INCIDENT_HEADINGS);
   assert.match(buildIssueBody({ ...inc, severity: '中' }), /## 元の記事の日時\n2026-12-24 15:30\n\n## 重要度\n中\n/);
   // 重要度を選ばなければ、ひな形と同じ文を残す
@@ -72,7 +75,7 @@ test('マスト・ベター・ナイスのそれぞれで、同じ名前のラ�
     const target = await fileOf(me, a.id, 'post');
     const entry = parseEntry(fake.api.fileText(target.path));
     const before = fake.api.commitCount();
-    const res = await createIssueFrom(me, cfg, { target, draft: { ...draftFor(kind, target, entry), deadline: '年内' } });
+    const res = await createIssueFrom(me, cfg, { target, draft: { ...draftFor(kind, target, entry), title: `${kind}の記事`, summary: `${kind}の記事`, deadline: '年内' } });
     const issue = fake.api.issues.at(-1);
     assert.equal(issue.number, res.number);
     assert.deepEqual(issue.labels, [kind]);
@@ -93,7 +96,7 @@ test('相手の返信からインシデントを立てられる。元の記事�
   const r = await publish(her, cfg, { login: HER, body: '鍵を閉め忘れた', replyTo: { id: a.id, rootId: a.id }, now: new Date(Date.UTC(2026, 11, 24, 15, 30, 0)) });
   const target = await fileOf(me, r.id, 'reply');
   const entry = parseEntry(fake.api.fileText(target.path));
-  const res = await createIssueFrom(me, cfg, { target, draft: { ...draftFor('インシデント', target, entry), severity: '高', comment: '次から気をつける' } });
+  const res = await createIssueFrom(me, cfg, { target, draft: { ...draftFor('インシデント', target, entry), title: '鍵', severity: '高', comment: '次から気をつける' } });
   const issue = fake.api.issues.at(-1);
   assert.deepEqual(issue.labels, ['インシデント']);
   assert.deepEqual(headings(issue.body), INCIDENT_HEADINGS);
@@ -110,13 +113,13 @@ test('同じ記事から2回立てると番号が並ぶ。間に相手の書き�
   const a = await publish(her, cfg, { login: HER, body: '相手の記事', now: tick() });
   const target = await fileOf(me, a.id, 'post');
   const entry = parseEntry(fake.api.fileText(target.path));
-  const first = await createIssueFrom(me, cfg, { target, draft: draftFor('マスト', target, entry) });
+  const first = await createIssueFrom(me, cfg, { target, draft: { ...draftFor('マスト', target, entry), title: 'マスト' } });
   // 2回目の書き足しの直前に、相手も同じ記事から Issue を立てて書き足した、というまね
   fake.api.hooks.beforePatch = (api) => {
     const text = api.fileText(target.path);
     api.pushOther(target.path, appendIssueToText(text, 99));
   };
-  const second = await createIssueFrom(her, cfg, { target, draft: draftFor('インシデント', target, entry) });
+  const second = await createIssueFrom(her, cfg, { target, draft: { ...draftFor('インシデント', target, entry), title: 'インシデント' } });
   assert.deepEqual(parseIssueNumbers(parseEntry(fake.api.fileText(target.path)).issue), [first.number, 99, second.number]);
 });
 

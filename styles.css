@@ -100,15 +100,37 @@ button.primary { background: var(--accent); color: var(--on-accent); border-colo
 #setup a { align-self: flex-start; min-height: var(--tap); display: inline-flex; align-items: center; }
 
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+/* 入力欄：iPhone が勝手に付ける見た目（丸み・内側の影・灰色のボタンの形）を消し、ほかの画面とそろえる。
+   字が 16px 未満だと、触ったときに画面が勝手に拡大されるので、文字サイズの設定が小さくても 16px を下回らせない */
+input, textarea, select {
+  -webkit-appearance: none;
+  appearance: none;
+  font-family: inherit;
+  font-size: max(16px, 1rem);
+  border-radius: var(--radius-field);
+  box-shadow: none;
+  background-clip: padding-box;
+  -webkit-tap-highlight-color: transparent;
+}
+input:focus, textarea:focus, select:focus { outline: none; }
 .field input, .field textarea, .field select {
-  font: inherit;
-  font-size: 1rem;
   color: var(--fg);
   min-height: var(--tap);
   padding: 8px;
+  margin: 0;
   border: 1px solid var(--line);
-  border-radius: var(--radius-field);
-  background: var(--surface);
+  background-color: var(--surface);
+  line-height: 1.4;
+}
+.field input:focus, .field textarea:focus, .field select:focus { border-color: var(--accent); }
+.field textarea { resize: none; }
+/* 選ぶ欄は、iPhone の灰色のボタンの形を消したので、右に下向きの印を描く */
+.field select {
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23777' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 18px 18px;
 }
 
 .bar {
@@ -170,7 +192,8 @@ button.primary { background: var(--accent); color: var(--on-accent); border-colo
 
 
 
-/* 書く画面・下書きの画面。キーボードが出ると --vvh（見えている高さ）が縮み、中身はその中でスクロールする */
+/* 書く画面・下書きの画面。キーボードが出ると、見えている範囲（visualViewport）の高さ --vvh・上端 --vvt・下端からの距離 --vvb に
+   合わせてシートを置き直し、中身はその中でスクロールする */
 dialog { border: 0; padding: 0; color: var(--fg); background: var(--surface); }
 dialog::backdrop { background: var(--backdrop); }
 .sheet {
@@ -187,7 +210,7 @@ dialog::backdrop { background: var(--backdrop); }
   height: var(--vvh, 100dvh);
   max-height: var(--vvh, 100dvh);
   margin: 0;
-  inset: 0 auto auto 0;
+  inset: var(--vvt, 0px) auto auto 0;
   border-radius: 0;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
@@ -206,13 +229,15 @@ dialog::backdrop { background: var(--backdrop); }
 /* 書く画面：下から出て、中身に合った高さ */
 .sheet.bottom {
   max-width: 560px;
-  margin: auto auto 0;
+  margin: 0 auto;
+  top: auto;
+  bottom: var(--vvb, 0px);
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   padding-bottom: env(safe-area-inset-bottom);
 }
 .sheet.bottom .sheet-body { flex: none; }
 
-#compose-body { font: inherit; font-size: 1rem; color: var(--fg); background: var(--compose-bg); width: 100%; border: 0; padding: 12px; resize: none; min-height: 6.5rem; display: block; }
+#compose-body { font-family: inherit; font-size: max(16px, 1rem); border-radius: 0; color: var(--fg); background: var(--compose-bg); width: 100%; border: 0; padding: 12px; resize: none; min-height: 6.5rem; display: block; }
 .thumbs { display: flex; gap: 8px; padding: 0 12px 12px; flex-wrap: wrap; }
 .thumbs:empty { display: none; }
 .thumb { position: relative; width: 80px; height: 80px; }
@@ -329,3 +354,6 @@ dialog::backdrop { background: var(--backdrop); }
 /* 一番上の記事と引っ張りのスピナーは、帯の下から始める */
 .ptr { margin-top: var(--top-gap); }
 #timeline { padding-top: var(--top-gap); }
+
+/* キーボードが出ている間は、シートの下の safe-area の余白をなくし、キーボードとの間に隙間を作らない */
+.kb-open .sheet.bottom, .kb-open .sheet-body { padding-bottom: 0; }

@@ -651,6 +651,15 @@ function wirePullToRefresh() {
   });
 }
 
+function keepFocusedVisible(el) {
+  const body = el?.closest?.('.sheet')?.querySelector('.sheet-body');
+  if (!body || !body.contains(el)) return;
+  const b = body.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  if (r.bottom > b.bottom - 8) body.scrollTop += r.bottom - b.bottom + 8;
+  else if (r.top < b.top + 8) body.scrollTop -= b.top + 8 - r.top;
+}
+
 // ---- つなぐ ----
 
 function wire() {
@@ -705,16 +714,26 @@ function wire() {
   $('#menu').addEventListener('click', (ev) => {
     if (ev.target === $('#menu')) $('#menu').close();
   });
-  // キーボードが出ても入力欄が隠れないよう、見えている高さを CSS に渡す
+  // キーボードが出ても入力欄が隠れないよう、見えている範囲を CSS に渡す。
+  // iPhone はキーボードを出すと見えている範囲を縮め、さらに上へずらす（offsetTop）ので、resize と scroll の両方で直す
   const vv = window.visualViewport;
   if (vv) {
-    const setVvh = () => document.documentElement.style.setProperty('--vvh', `${vv.height}px`);
-    vv.addEventListener('resize', setVvh);
-    setVvh();
+    const setVv = () => {
+      const st = document.documentElement.style;
+      st.setProperty('--vvh', `${vv.height}px`);
+      st.setProperty('--vvt', `${vv.offsetTop}px`);
+      st.setProperty('--vvb', `${Math.max(0, window.innerHeight - vv.height - vv.offsetTop)}px`);
+      // キーボードが出ている間は、下の safe-area の余白は要らない
+      document.documentElement.classList.toggle('kb-open', window.innerHeight - vv.height > 120);
+    };
+    vv.addEventListener('resize', setVv);
+    vv.addEventListener('scroll', setVv);
+    vv.addEventListener('resize', () => requestAnimationFrame(() => keepFocusedVisible(document.activeElement)));
+    setVv();
   }
-  document.addEventListener('focusin', (ev) => {
-    if (ev.target.closest?.('.sheet')) setTimeout(() => ev.target.scrollIntoView({ block: 'nearest' }), 300);
-  });
+  // 触った入力欄が見えるよう、シートの中だけをスクロールする。後ろの画面は動かさない。
+  // キーボードは触ったあと少し遅れて出るので、見えている範囲が変わったときにも直す
+  document.addEventListener('focusin', (ev) => setTimeout(() => keepFocusedVisible(ev.target), 300));
   $('#issue-form').addEventListener('submit', sendIssue);
   $('#issue-cancel').addEventListener('click', () => $('#issue').close());
   for (const b of document.querySelectorAll('#issue-choose button')) b.addEventListener('click', () => showIssueDraft(b.dataset.kind));

@@ -203,3 +203,16 @@ test('時計の帯は地の色で固定して塗り、その下に少し余白�
   assert.match(css, /--top-gap: 8px;/);
   assert.match(css, /\.ptr \{ margin-top: var\(--top-gap\); \}/);
 });
+
+test('入力欄は iPhone で拡大されず、iPhone の見た目を消し、キーボードが出たら見えている範囲に合わせる', () => {
+  assert.match(css, /input, textarea, select \{[^}]*-webkit-appearance: none;[^}]*appearance: none;[^}]*font-size: max\(16px, 1rem\);[^}]*box-shadow: none;/);
+  assert.match(css, /#compose-body \{[^}]*font-size: max\(16px, 1rem\);/);
+  for (const m of css.matchAll(/(?:input|textarea|select|#compose-body)[^{]*\{([^}]*)\}/g)) {
+    const fs = /font-size:\s*([^;]+);/.exec(m[1]);
+    if (fs) assert.match(fs[1], /^max\(16px, /, m[0]);
+  }
+  assert.match(css, /\.sheet\.full \{[^}]*inset: var\(--vvt, 0px\) auto auto 0;/);
+  assert.match(css, /\.sheet\.bottom \{[^}]*bottom: var\(--vvb, 0px\);/);
+  const app = read('src/app.js');
+  assert.match(app, /vv\.addEventListener\('resize', setVv\);\s*vv\.addEventListener\('scroll', setVv\);/);
+});

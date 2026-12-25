@@ -17,9 +17,10 @@ export function defaultTitle(body, maxLen = 30) {
 }
 
 // 下書きの初めの値
+// タイトルと概要は空で始める（ユーザーの指示、2026-12-26）。記事とのつながりは、Issue の番号を元の記事に書き足して残す。
+// インシデントの「元の記事の日時」だけは入れておく。経験・事件の日付に使うため
 export function draftFor(kind, file, entry) {
-  const body = entry?.body || '';
-  const d = { kind, title: defaultTitle(body), summary: body };
+  const d = { kind, title: '', summary: '' };
   if (kind === INCIDENT) return { ...d, originalTime: displayTimeOfId(file.id), severity: '', comment: '' };
   return { ...d, consequence: '', deadline: '' };
 }
