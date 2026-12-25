@@ -294,3 +294,16 @@ dialog::backdrop { background: var(--backdrop); }
 
 .app-version:empty { display: none; }
 .fab.icon-button { width: 56px; height: 56px; }
+
+/* アイコンの切り抜き：画面いっぱい。真ん中の丸い枠の外は暗くする */
+.cropper { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; inset: 0; background: #000; color: #fff; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.cropper[open] { display: flex; flex-direction: column; }
+.crop-bar { position: static; background: transparent; border: 0; flex: none; }
+.crop-bar .icon-button.plain { color: #fff; }
+.text-button { border: 0; background: transparent; color: #fff; font-weight: 600; font-size: 1rem; }
+.crop-stage { flex: 1; position: relative; overflow: hidden; touch-action: none; display: flex; align-items: center; justify-content: center; }
+.crop-frame { position: relative; flex: none; }
+.crop-frame img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.crop-mask { position: absolute; inset: 0; border-radius: 999px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.6); outline: 1px solid rgba(255, 255, 255, 0.7); z-index: 1; pointer-events: none; }
+.crop-foot { flex: none; padding: 16px 24px 24px; }
+#crop-zoom { width: 100%; min-height: var(--tap); accent-color: #fff; }

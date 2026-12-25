@@ -156,6 +156,54 @@ try {
   if (roundCheck.sizes.some(([, w, h]) => w !== h)) problems.push('真円でないもの');
   if (!roundCheck.closedEmpty || !roundCheck.keptOpen || !roundCheck.closedAfterOk || roundCheck.asked.join() !== '書きかけの記事を破棄しますか？') problems.push('後ろを押したときの動き');
 
+  // アイコンの切り抜き：写真を選ぶと丸い枠の画面が出る。指の動きをまねて確かめる
+  const cropShots = [];
+  const cropCheck = await evaluate(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const c = document.createElement('canvas'); c.width = 1200; c.height = 800;
+    const g = c.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, 1200, 800); grad.addColorStop(0, '#e96'); grad.addColorStop(1, '#69e');
+    g.fillStyle = grad; g.fillRect(0, 0, 1200, 800);
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(600, 400, 150, 0, Math.PI * 2); g.fill();
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg'));
+    const dt = new DataTransfer(); dt.items.add(new File([blob], 'me.jpg', { type: 'image/jpeg' }));
+    document.getElementById('settings').click();
+    const input = document.getElementById('icon-file');
+    input.files = dt.files; input.dispatchEvent(new Event('change'));
+    await sleep(400);
+    const open = document.getElementById('cropper').open;
+    const img = document.querySelector('#crop-frame img');
+    const tr0 = img.style.transform;
+    return { open, tr0, frame: document.getElementById('crop-frame').getBoundingClientRect().width };
+  })()`);
+  if (shot) cropShots.push(['crop-1', await send('Page.captureScreenshot', { format: 'png' })]);
+  const pointer = (type, id, x, y) => evaluate(`document.getElementById('crop-stage').dispatchEvent(new PointerEvent('${type}', { bubbles: true, pointerId: ${id}, clientX: ${x}, clientY: ${y}, pointerType: 'touch', isPrimary: ${id === 1} }))`);
+  const fr = await evaluate("(() => { const r = document.getElementById('crop-frame').getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; })()");
+  // 2本指で広げる
+  await pointer('pointerdown', 1, fr.cx - 40, fr.cy);
+  await pointer('pointerdown', 2, fr.cx + 40, fr.cy);
+  for (let d = 40; d <= 120; d += 20) { await pointer('pointermove', 1, fr.cx - d, fr.cy); await pointer('pointermove', 2, fr.cx + d, fr.cy); }
+  await pointer('pointerup', 2, fr.cx + 120, fr.cy);
+  await pointer('pointerup', 1, fr.cx - 120, fr.cy);
+  const afterPinch = await evaluate("document.querySelector('#crop-frame img').style.transform + ' / ' + document.getElementById('crop-zoom').value");
+  // 指1本で右下へ大きく動かす（はみ出さないよう止まるはず）
+  await pointer('pointerdown', 1, fr.cx, fr.cy);
+  for (let d = 0; d <= 2000; d += 200) await pointer('pointermove', 1, fr.cx + d, fr.cy + d);
+  await pointer('pointerup', 1, fr.cx + 2000, fr.cy + 2000);
+  const afterPan = await evaluate("document.querySelector('#crop-frame img').style.transform");
+  if (shot) cropShots.push(['crop-2', await send('Page.captureScreenshot', { format: 'png' })]);
+  // スライダーで縮める
+  await evaluate("(() => { const z = document.getElementById('crop-zoom'); z.value = '0'; z.dispatchEvent(new Event('input')); })()");
+  const afterSlider = await evaluate("document.querySelector('#crop-frame img').style.transform");
+  const covered = await evaluate(`(() => { const f = document.getElementById('crop-frame').getBoundingClientRect(); const i = document.querySelector('#crop-frame img').getBoundingClientRect(); return i.left <= f.left + 0.5 && i.top <= f.top + 0.5 && i.right >= f.right - 0.5 && i.bottom >= f.bottom - 0.5; })()`);
+  // 完了：まねの GitHub は書き込みに 500 を返すので、置けずにエラーが出る（本物には送らない）
+  await evaluate("document.getElementById('crop-done').click()");
+  await sleep(800);
+  const afterDone = await evaluate("({ open: document.getElementById('cropper').open, toast: document.getElementById('toast').textContent, writes: window.__requests.filter((r) => !r.startsWith('GET')).slice(-2) })");
+  console.log(JSON.stringify({ cropCheck, afterPinch, afterPan, afterSlider, covered, afterDone }, null, 2));
+  if (!cropCheck.open || !covered || afterPinch === cropCheck.tr0 || afterDone.open) problems.push('アイコンの切り抜き');
+  await evaluate("document.getElementById('toast').hidden = true");
+
   // 一番下までスクロールして続きを読む
   await evaluate('window.scrollTo(0, document.body.scrollHeight)');
   await sleep(1500);
@@ -208,6 +256,11 @@ try {
     const s = await send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(shot, Buffer.from(s.result.data, 'base64'));
     console.log('スクリーンショット', shot);
+    for (const [name, r] of cropShots) {
+      const f = shot.replace(/\.png$/, `-${name}.png`);
+      writeFileSync(f, Buffer.from(r.result.data, 'base64'));
+      console.log('スクリーンショット', f);
+    }
   }
   // 開いた画面ごとの押せる範囲
   for (const [name, open] of [

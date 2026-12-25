@@ -147,6 +147,20 @@
     <input id="icon-file" type="file" accept="image/*" hidden>
   </dialog>
 
+  <dialog id="cropper" class="cropper" aria-label="アイコンを変更">
+    <header class="bar crop-bar">
+      <button id="crop-cancel" type="button" class="icon-button plain" data-icon="close" aria-label="閉じる"></button>
+      <span class="spacer"></span>
+      <button id="crop-done" type="button" class="text-button">完了</button>
+    </header>
+    <div id="crop-stage" class="crop-stage">
+      <div id="crop-frame" class="crop-frame"><div class="crop-mask"></div></div>
+    </div>
+    <div class="crop-foot">
+      <input id="crop-zoom" type="range" min="0" max="1000" value="0" aria-label="拡大・縮小">
+    </div>
+  </dialog>
+
   <dialog id="viewer">
     <button id="viewer-close" type="button" class="viewer-close icon-button" data-icon="close" aria-label="閉じる"></button>
     <img id="viewer-img" alt="">

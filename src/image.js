@@ -22,24 +22,21 @@ async function decode(file) {
   }
 }
 
-// 真ん中を正方形に切り抜くときの、元の画像の中の範囲
-export function squareCrop(width, height) {
-  const s = Math.min(width, height);
-  return { sx: Math.floor((width - s) / 2), sy: Math.floor((height - s) / 2), s };
+// 写真を読み込んで <img> にする
+export function loadImage(file) {
+  return decode(file);
 }
 
-// アイコン用：真ん中を正方形に切り抜き、size ピクセル四方の JPEG にする
-export async function squareJpeg(file, { size, jpegQuality }) {
-  const src = await decode(file);
-  const { sx, sy, s } = squareCrop(src.naturalWidth || src.width, src.naturalHeight || src.height);
-  const out = Math.min(size, s);
+// 読み込んだ写真の、元のピクセルで rect（正方形）の範囲を、size ピクセル四方の JPEG にする
+export async function rectToJpeg(img, { sx, sy, size: s }, { size, jpegQuality }) {
+  const out = Math.max(1, Math.round(Math.min(size, s)));
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = out;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, out, out);
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(src, sx, sy, s, s, 0, 0, out, out);
+  ctx.drawImage(img, sx, sy, s, s, 0, 0, out, out);
   const blob = await new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('写真を読み込めませんでした。'))), 'image/jpeg', jpegQuality),
   );

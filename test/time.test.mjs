@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 import { exactTime, relativeTime } from '../src/time.js';
 import { classifyPath, dateOfId, iconPath } from '../src/names.js';
-import { squareCrop } from '../src/image.js';
 
 const JST = 540;
 // 日本時間の y-m-d h:mi を Date にする
@@ -42,8 +41,3 @@ test('アイコンのファイル：記事/アイコン/<アカウント名>.jpg
   assert.equal(classifyPath('記事/アイコン/x.png', '記事'), null);
 });
 
-test('アイコンは真ん中を正方形に切り抜く', () => {
-  assert.deepEqual(squareCrop(4032, 3024), { sx: 504, sy: 0, s: 3024 });
-  assert.deepEqual(squareCrop(3024, 4032), { sx: 0, sy: 504, s: 3024 });
-  assert.deepEqual(squareCrop(500, 500), { sx: 0, sy: 0, s: 500 });
-});

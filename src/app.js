@@ -5,7 +5,8 @@ import { checkAccount, findUser } from './auth.js';
 import { cacheStorageCache, createBlobStore, mapLimit, memoryCache } from './blobstore.js';
 import { AuthError, createGitHub } from './github.js';
 import { fillIcons, iconSvg } from './icons.js';
-import { resizeToJpeg, squareJpeg } from './image.js';
+import { loadImage, rectToJpeg, resizeToJpeg } from './image.js';
+import * as crop from './crop.js';
 import { exactTime, relativeTime } from './time.js';
 import { dateOfId, iconPath } from './names.js';
 import { INCIDENT, draftFor, issueUrl, parseIssueNumbers } from './issues.js';
@@ -506,19 +507,112 @@ async function doDelete(file, entry) {
 
 // ---- 設定：アイコンを変更 ----
 
+// 写真を選んだら切り抜きの画面を出す。丸い枠の中を、指1本で動かし、2本指で広げ縮めする
+const cropper = { img: null, st: null, pointers: new Map(), last: null };
+
 async function changeIcon(ev) {
   const file = ev.target.files[0];
   ev.target.value = '';
   if (!file) return;
   $('#settings-sheet').close();
   try {
-    const jpeg = await squareJpeg(file, CONFIG.icon);
-    await setIcon(state.gh, CONFIG, { login: state.me.login, jpeg });
-    toast('アイコンを変更しました。');
-    await refresh();
+    const img = await loadImage(file);
+    cropper.img = img;
+    $('#crop-frame').querySelector('img')?.remove();
+    $('#crop-frame').prepend(img);
+    $('#cropper').showModal();
+    layoutCropper();
   } catch (e) {
     handleError(e);
   }
+}
+
+function layoutCropper() {
+  const stage = $('#crop-stage').getBoundingClientRect();
+  const frame = Math.floor(Math.min(stage.width, stage.height) - 32);
+  const f = $('#crop-frame');
+  f.style.width = f.style.height = `${frame}px`;
+  const img = cropper.img;
+  cropper.st = crop.initial(img.naturalWidth, img.naturalHeight, frame);
+  drawCropper();
+}
+
+function drawCropper() {
+  const { st, img } = cropper;
+  img.style.width = `${st.w}px`;
+  img.style.height = `${st.h}px`;
+  img.style.transform = `translate(${st.x}px, ${st.y}px) scale(${st.scale})`;
+  $('#crop-zoom').value = String(Math.round(crop.zoomLevel(st) * 1000));
+}
+
+// 枠の左上を原点にした指の位置
+function framePoint(e) {
+  const r = $('#crop-frame').getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+function cropGesture() {
+  const pts = [...cropper.pointers.values()];
+  if (pts.length === 1) return { x: pts[0].x, y: pts[0].y, d: 0 };
+  const [a, b] = pts;
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+}
+
+function wireCropper() {
+  const stage = $('#crop-stage');
+  stage.addEventListener('pointerdown', (e) => {
+    cropper.pointers.set(e.pointerId, framePoint(e));
+    try {
+      stage.setPointerCapture(e.pointerId);
+    } catch {
+      /* 捕まえられない指でも、動きは追える */
+    }
+    cropper.last = cropGesture();
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!cropper.pointers.has(e.pointerId) || !cropper.st) return;
+    cropper.pointers.set(e.pointerId, framePoint(e));
+    const g = cropGesture();
+    const last = cropper.last;
+    let st = crop.pan(cropper.st, g.x - last.x, g.y - last.y);
+    if (g.d && last.d) st = crop.zoomAt(st, g.d / last.d, g.x, g.y);
+    cropper.st = st;
+    cropper.last = g;
+    drawCropper();
+  });
+  const up = (e) => {
+    cropper.pointers.delete(e.pointerId);
+    cropper.last = cropper.pointers.size ? cropGesture() : null;
+  };
+  stage.addEventListener('pointerup', up);
+  stage.addEventListener('pointercancel', up);
+  // 指を使えないときのための拡大・縮小
+  $('#crop-zoom').addEventListener('input', (e) => {
+    if (!cropper.st) return;
+    cropper.st = crop.setZoomLevel(cropper.st, Number(e.target.value) / 1000);
+    drawCropper();
+  });
+  $('#crop-cancel').addEventListener('click', () => $('#cropper').close());
+  $('#cropper').addEventListener('close', () => {
+    cropper.pointers.clear();
+    cropper.st = null;
+  });
+  $('#crop-done').addEventListener('click', async () => {
+    if (!cropper.st) return;
+    const btn = $('#crop-done');
+    btn.disabled = true;
+    try {
+      const jpeg = await rectToJpeg(cropper.img, crop.sourceRect(cropper.st), CONFIG.icon);
+      $('#cropper').close();
+      await setIcon(state.gh, CONFIG, { login: state.me.login, jpeg });
+      toast('アイコンを変更しました。');
+      await refresh();
+    } catch (e) {
+      handleError(e);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 }
 
 // ---- 引っ張って読み直す ----
@@ -645,6 +739,7 @@ function wire() {
 
 wire();
 wirePullToRefresh();
+wireCropper();
 // 日時の「5分」などを、開いている間も1分おきに直す
 setInterval(() => {
   for (const b of document.querySelectorAll('.time:not(.exact)')) updateTime(b);
