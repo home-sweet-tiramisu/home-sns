@@ -25,7 +25,7 @@
   --radius-photo: 0;   /* タイムラインの写真。元は 8px */
   --radius-thumb: 0;   /* 書く画面の写真の小さな絵。元は 6px */
   --radius-avatar: 0;  /* 投稿者のアイコンとそのまわりの輪。元は 999px（丸） */
-  --radius-round: 0;   /* 丸いボタン（投稿・書く・写真の拡大の×・写真を外す×）、読み直しのくるくる、切り抜きの枠。元は 999px（丸） */
+  --radius-round: 0;   /* 丸いボタン（投稿・書く・写真を外す×）、読み直しのくるくる、切り抜きの枠。元は 999px（丸） */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -122,7 +122,6 @@ button.primary { background: var(--accent); color: var(--on-accent); border-colo
 }
 .bar .spacer { flex: 1; }
 .bar-title { flex: 1; text-align: center; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.me { display: inline-flex; }
 
 .notice { text-align: center; padding: 16px; }
 .notice p { margin: 0 0 8px; }
@@ -268,15 +267,7 @@ dialog::backdrop { background: var(--backdrop); }
 #viewer::backdrop { background: rgba(40, 40, 40, 0.75); }
 #viewer[open] { display: flex; align-items: center; justify-content: center; }
 #viewer img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
-.viewer-close {
-  position: absolute;
-  top: calc(8px + env(safe-area-inset-top));
-  right: calc(8px + env(safe-area-inset-right));
-  background: rgba(0, 0, 0, 0.5);
-  color: #fff;
-  border: 0;
-  border-radius: var(--radius-round);
-}
+.viewer-area { width: 100%; height: 100%; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
 
 /* 引っ張って読み直す */
 .ptr { height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; transition: height 0.15s; }
@@ -318,3 +309,19 @@ dialog::backdrop { background: var(--backdrop); }
 .crop-mask { position: absolute; inset: 0; border-radius: var(--radius-round); box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.6); outline: 1px solid rgba(255, 255, 255, 0.7); z-index: 1; pointer-events: none; }
 .crop-foot { flex: none; padding: 16px 24px 24px; }
 #crop-zoom { width: 100%; min-height: var(--tap); accent-color: #fff; }
+
+/* 設定：左下に浮かせる。地は付けず、塗りつぶしの歯車を字の色で描き、薄い影で重なっても見えるようにする */
+.fab-left {
+  position: fixed;
+  left: calc(16px + env(safe-area-inset-left));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 56px;
+  height: 56px;
+  color: var(--fg);
+  filter: drop-shadow(0 0 2px var(--bg)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  z-index: 3;
+}
+.fab-left .icon { width: 2rem; height: 2rem; }
+.action-group .avatar-wrap { order: 2; padding: 1px; }
+.action-group .avatar { width: 28px; height: 28px; }
+#timeline { padding-top: 8px; }

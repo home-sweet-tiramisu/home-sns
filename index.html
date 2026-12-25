@@ -45,11 +45,6 @@
   </section>
 
   <section id="main" class="screen" hidden>
-    <header class="bar">
-      <span id="me" class="me"></span>
-      <span class="spacer"></span>
-      <button id="settings" type="button" class="icon-button plain" data-icon="gear" aria-label="設定"></button>
-    </header>
     <div id="ptr" class="ptr" aria-hidden="true"><span class="spinner"></span></div>
     <div id="list-error" class="notice" hidden>
       <p id="list-error-message" class="error"></p>
@@ -63,6 +58,7 @@
       <button id="more-error-retry" type="button">やり直す</button>
     </div>
     <div id="sentinel"></div>
+    <button id="settings" type="button" class="fab-left icon-button plain" data-icon="gearFill" aria-label="設定"></button>
     <button id="new-post" type="button" class="fab icon-button" data-icon="compose" aria-label="書く"></button>
   </section>
 
@@ -161,9 +157,9 @@
     </div>
   </dialog>
 
-  <dialog id="viewer">
-    <button id="viewer-close" type="button" class="viewer-close icon-button" data-icon="close" aria-label="閉じる"></button>
-    <img id="viewer-img" alt="">
+  <dialog id="viewer" aria-label="写真">
+    <!-- 画面全体が「閉じる」のボタン。写真か外を押すと閉じる。読み上げでもこのボタンで閉じられる -->
+    <button id="viewer-area" type="button" class="viewer-area" aria-label="閉じる"><img id="viewer-img" alt=""></button>
   </dialog>
 
   <div id="toast" role="status" hidden></div>

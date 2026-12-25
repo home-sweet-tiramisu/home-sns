@@ -85,7 +85,9 @@ test('ボタンの見える名前と読み上げ用の名前がそろってい�
     }
     // 見える名前がアイコンだけのときに限り、読み上げ用の名前を付ける
     assert.equal(text, '', `見える名前「${text}」と読み上げ用の名前「${label}」が違う`);
-    assert.match(m[1], /data-icon="[a-z]+"/, `アイコンのボタン「${label}」`);
+    // 例外は、写真の拡大の画面全体を「閉じる」のボタンにしたもの
+    if (/id="viewer-area"/.test(m[1])) continue;
+    assert.match(m[1], /data-icon="[a-zA-Z]+"/, `アイコンのボタン「${label}」`);
   }
   assert.doesNotMatch(html, /aria-label="新しい記事"|aria-label="トークンを貼り直す"/);
 });
@@ -134,17 +136,20 @@ test('配り直したら新しい画面になる：HTTPキャッシュを通さ�
 
 
 test('アイコンは全部、同じ枠・同じ線の太さ・文字の色で描く。HTML に直に書いた SVG はない', async () => {
-  const { iconSvg, ICON_NAMES } = await import('../src/icons.js');
+  const { iconSvg, ICON_NAMES, THICK } = await import('../src/icons.js');
+  // 返信の＋だけは、ユーザーの指示で太い線にする
+  assert.deepEqual(THICK, ['reply']);
+  assert.match(iconSvg('reply'), /stroke-width="2.5"/);
   for (const n of ICON_NAMES) {
     const svg = iconSvg(n);
     assert.match(svg, /viewBox="0 0 24 24"/);
-    assert.match(svg, /stroke-width="1.75"/);
+    if (!THICK.includes(n)) assert.match(svg, /stroke-width="1.75"/);
     assert.match(svg, /stroke="currentColor"/);
     assert.match(svg, /aria-hidden="true"/);
     assert.doesNotMatch(svg.replace(/^<svg[^>]*>/, ''), /stroke-width=/, `${n} だけ太さが違う`);
   }
   assert.doesNotMatch(html, /<svg/);
-  for (const m of html.matchAll(/data-icon="([a-z]+)"/g)) assert.ok(ICON_NAMES.includes(m[1]), m[1]);
+  for (const m of html.matchAll(/data-icon="([a-zA-Z]+)"/g)) assert.ok(ICON_NAMES.includes(m[1]), m[1]);
   for (const [, src] of js) for (const m of src.matchAll(/iconSvg\('([a-z]+)'\)/g)) assert.ok(ICON_NAMES.includes(m[1]), m[1]);
   assert.match(css, /\.icon \{ width: 1\.5rem; height: 1\.5rem;/);
 });
@@ -155,4 +160,17 @@ test('角の丸みは、すべて :root の --radius- の変数から取る（�
   const vars = [...css.matchAll(/--(radius-[a-z]+):\s*([^;]+);/g)];
   assert.ok(vars.length >= 7);
   for (const [, name, v] of vars) assert.equal(v.trim(), '0', name);
+});
+
+test('写真の拡大に×はなく、画面全体が読み上げで「閉じる」のボタンになっている', () => {
+  assert.doesNotMatch(html, /id="viewer-close"/);
+  assert.match(html, /<dialog id="viewer"[^>]*>\s*<!--[^>]*-->\s*<button id="viewer-area" type="button" class="viewer-area" aria-label="閉じる"><img id="viewer-img"/);
+  assert.match(read('src/app.js'), /\$\('#viewer'\)\.addEventListener\('click', \(\) => \$\('#viewer'\)\.close\(\)\)/);
+});
+
+test('上の帯はなく、設定は左下に塗りつぶしの歯車で浮かせる', () => {
+  assert.doesNotMatch(html, /<header class="bar">\s*<span id="me"/);
+  assert.match(html, /<button id="settings" type="button" class="fab-left icon-button plain" data-icon="gearFill" aria-label="設定"><\/button>/);
+  assert.match(css, /\.fab-left \{[^}]*left: calc\(16px \+ env\(safe-area-inset-left\)\);[^}]*bottom: calc\(16px \+ env\(safe-area-inset-bottom\)\);[^}]*width: 56px;[^}]*height: 56px;[^}]*color: var\(--fg\);/);
+  assert.match(css, /body \{[^}]*padding: env\(safe-area-inset-top\)/);
 });

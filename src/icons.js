@@ -9,8 +9,8 @@ const SHAPES = {
   close: path('M6 6l12 12M18 6L6 18'),
   // ellipsis（横に3つの点）
   more: '<circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
-  // arrow.down（返信）
-  reply: path('M12 4.5v15M5.5 13l6.5 6.5 6.5-6.5'),
+  // plus（返信）。ユーザーの指示で、ほかより太い線で描く（WIDTH を見る）
+  reply: path('M12 5v14M5 12h14'),
   // arrow.up（投稿）
   send: path('M12 19.5v-15M5.5 11L12 4.5 18.5 11'),
   // paperclip
@@ -33,13 +33,37 @@ const SHAPES = {
   key: '<circle cx="8" cy="15" r="3.8"/>' + path('M10.8 12.3L19 4.2M16 7.2l2.3 2.3M14 9.2l1.8 1.8'),
 };
 
+// 塗りつぶしの歯車（gearshape.fill）。8枚の歯と、真ん中の穴を、計算で描く
+function gearFillPath() {
+  const teeth = 8;
+  const R = 10.5; // 歯の先
+  const r = 8; // 歯の根もと
+  const pts = [];
+  for (let i = 0; i < teeth; i++) {
+    const a = (i / teeth) * Math.PI * 2;
+    const w = Math.PI / teeth; // 歯1枚ぶんの角度の半分
+    for (const [rad, da] of [[r, -w * 0.95], [R, -w * 0.5], [R, w * 0.5], [r, w * 0.95]]) {
+      pts.push([12 + rad * Math.cos(a + da), 12 + rad * Math.sin(a + da)]);
+    }
+  }
+  const outer = `M${pts.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join('L')}Z`;
+  const hole = 'M12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8Z';
+  return `<path d="${outer}${hole}" fill="currentColor" stroke="none" fill-rule="evenodd"/>`;
+}
+SHAPES.gearFill = gearFillPath();
+
+// 線の太さ。ふつうは 1.75（SF Symbols の regular に近い）。返信の＋だけ太くする
+export const STROKE = 1.75;
+const WIDTH = { reply: 2.5 };
+
 export function iconSvg(name) {
   const shape = SHAPES[name];
   if (!shape) throw new Error(`アイコンがありません。（${name}）`);
-  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>`;
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="${WIDTH[name] ?? STROKE}" stroke-linecap="round" stroke-linejoin="round">${shape}</svg>`;
 }
 
 export const ICON_NAMES = Object.keys(SHAPES);
+export const THICK = Object.keys(WIDTH);
 
 // data-icon の付いた要素に絵を入れる。文字があれば、文字の前に絵を置く
 export function fillIcons(root) {

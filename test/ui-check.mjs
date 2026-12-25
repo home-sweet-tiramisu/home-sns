@@ -204,6 +204,21 @@ try {
   if (!cropCheck.open || !covered || afterPinch === cropCheck.tr0 || afterDone.open) problems.push('アイコンの切り抜き');
   await evaluate("document.getElementById('toast').hidden = true");
 
+  // 写真の拡大：×はなく、画面全体が「閉じる」のボタン。押すと閉じる
+  const viewerCheck = await evaluate(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    document.querySelector('.photo').click();
+    await sleep(200);
+    const open = document.getElementById('viewer').open;
+    const focused = document.activeElement?.getAttribute('aria-label');
+    const hasX = !!document.querySelector('#viewer [data-icon="close"]');
+    document.activeElement.click();
+    const closed = !document.getElementById('viewer').open;
+    return { open, focused, hasX, closed };
+  })()`);
+  console.log('写真の拡大', JSON.stringify(viewerCheck));
+  if (!viewerCheck.open || viewerCheck.focused !== '閉じる' || viewerCheck.hasX || !viewerCheck.closed) problems.push('写真の拡大の閉じ方');
+
   // 一番下までスクロールして続きを読む
   await evaluate('window.scrollTo(0, document.body.scrollHeight)');
   await sleep(1500);

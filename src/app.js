@@ -116,7 +116,6 @@ async function start() {
       return;
     }
     state.me = acc;
-    $('#me').replaceChildren(avatar(acc.login));
     showScreen('main');
     if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
     await refresh();
@@ -141,7 +140,6 @@ async function refresh() {
     const { files } = await listFiles(state.gh, CONFIG.repo);
     state.files = files;
     state.filesByPath = new Map(files.map((f) => [f.path, f]));
-    if (state.me) $('#me').replaceChildren(avatar(state.me.login));
     state.threads = buildThreads(files);
     state.offset = 0;
     $('#timeline').replaceChildren();
@@ -303,6 +301,7 @@ async function photoUrl(sha) {
 function openViewer(src) {
   $('#viewer-img').src = src;
   $('#viewer').showModal();
+  $('#viewer-area').focus();
 }
 
 // ---- その他のメニュー ----
@@ -660,7 +659,13 @@ function wire() {
   $('#denied-retry').addEventListener('click', () => showSetup());
   $('#error-retry').addEventListener('click', () => start());
   $('#new-post').addEventListener('click', () => openCompose(null));
-  $('#settings').addEventListener('click', () => $('#settings-sheet').showModal());
+  $('#settings').addEventListener('click', () => {
+    // 自分のアイコンは、設定の「アイコンを変更」の右に出す
+    const b = $('#settings-icon');
+    b.querySelector('svg.icon, .avatar-wrap')?.remove();
+    if (state.me) b.append(avatar(state.me.login));
+    $('#settings-sheet').showModal();
+  });
   $('#settings-cancel').addEventListener('click', () => $('#settings-sheet').close());
   $('#settings-sheet').addEventListener('click', (ev) => {
     if (ev.target === $('#settings-sheet')) $('#settings-sheet').close();
