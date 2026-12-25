@@ -71,6 +71,42 @@
     </form>
   </dialog>
 
+  <dialog id="issue">
+    <form id="issue-form" method="dialog">
+      <header class="bar">
+        <button id="issue-cancel" type="button">やめる</button>
+        <strong id="issue-title-bar"></strong>
+        <button id="issue-send" type="submit">立てる</button>
+      </header>
+      <div id="issue-choose" class="choose">
+        <p class="muted">どれにしますか</p>
+        <button type="button" data-kind="マスト">マスト<small>やらなければならないこと</small></button>
+        <button type="button" data-kind="ベター">ベター<small>マストとナイスの中間</small></button>
+        <button type="button" data-kind="ナイス">ナイス<small>やれるといいこと</small></button>
+      </div>
+      <div id="issue-fields" class="fields">
+        <label>タイトル<input id="issue-title" type="text" required></label>
+        <label>概要<textarea id="issue-summary" rows="5"></textarea></label>
+        <div id="issue-task-fields">
+          <label>やらないと起きること<textarea id="issue-consequence" rows="3"></textarea></label>
+          <label>期限<input id="issue-deadline" type="text"></label>
+        </div>
+        <div id="issue-incident-fields">
+          <label>元の記事の日時<input id="issue-original-time" type="text"></label>
+          <label>重要度<select id="issue-severity">
+            <option value="">選ばない</option>
+            <option value="高">高</option>
+            <option value="中">中</option>
+            <option value="低">低</option>
+            <option value="0">0</option>
+          </select></label>
+          <label>コメント<textarea id="issue-comment" rows="3"></textarea></label>
+        </div>
+      </div>
+      <p id="issue-error" class="error"></p>
+    </form>
+  </dialog>
+
   <dialog id="viewer"><img id="viewer-img" alt=""></dialog>
 
   <div id="toast" role="status" hidden></div>

@@ -2,7 +2,7 @@
 // api.github.com への呼び出しには手を出さない（記事・写真・トークンはここを通さない）。
 // ネットから先に取るので、直したコードは次に開いたときに出る。FILES を足したり消したりしたら VERSION を上げる。
 
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `home-sns-shell-${VERSION}`;
 const FILES = [
   './',
@@ -15,6 +15,7 @@ const FILES = [
   './src/blobstore.js',
   './src/github.js',
   './src/image.js',
+  './src/issues.js',
   './src/names.js',
   './src/repo.js',
   './src/timeline.js',

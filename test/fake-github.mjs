@@ -10,6 +10,8 @@ export function createFakeGitHub({ owner = 'home-sweet-tiramisu', repo = 'home-s
   const refs = new Map();
   const log = [];
   const hooks = { beforePatch: null };
+  const issues = [];
+  const issueOffset = 5; // home-sweet-home にはもう5件ある
 
   function putBlob(buf) {
     const sha = sha1(Buffer.concat([Buffer.from('blob\0'), buf]));
@@ -64,6 +66,7 @@ export function createFakeGitHub({ owner = 'home-sweet-tiramisu', repo = 'home-s
   const api = {
     log,
     hooks,
+    issues,
     head: () => refs.get('main'),
     commitCount() {
       let n = 0;
@@ -112,6 +115,26 @@ export function createFakeGitHub({ owner = 'home-sweet-tiramisu', repo = 'home-s
     if (u.origin !== 'https://api.github.com') throw new Error(`unexpected origin ${u.origin}`);
 
     if (method === 'GET' && u.pathname === '/user') return json(200, { login: tokens[token] });
+
+    const repoBase = `/repos/${owner}/${repo}/`;
+    if (method === 'POST' && u.pathname === `${repoBase}issues`) {
+      const body = JSON.parse(init.body);
+      if (!body.title) return json(422, { message: 'Validation Failed' });
+      const number = issues.length + 1 + issueOffset;
+      const issue = { number, title: body.title, body: body.body, labels: body.labels, html_url: `https://github.com/${owner}/${repo}/issues/${number}` };
+      issues.push(issue);
+      return json(201, issue);
+    }
+    if (method === 'GET' && u.pathname.startsWith(`${repoBase}contents/`)) {
+      const path = decodeURIComponent(u.pathname.slice(`${repoBase}contents/`.length));
+      const ref = u.searchParams.get('ref') || refs.get('main');
+      const commit = commits.get(refs.has(ref) ? refs.get(ref) : ref);
+      const sha = commit && flatten(commit.tree).get(path);
+      if (!sha) return json(404, { message: 'Not Found' });
+      // 本物と同じく、60文字ごとに改行を入れた base64 で返す
+      const b64 = blobs.get(sha).toString('base64').replace(/(.{60})/g, '$1\n');
+      return json(200, { path, sha, content: b64, encoding: 'base64' });
+    }
 
     const base = `/repos/${owner}/${repo}/git/`;
     if (!u.pathname.startsWith(base)) return json(404, { message: 'Not Found' });

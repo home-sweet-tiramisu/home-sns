@@ -6,7 +6,8 @@ import { cacheStorageCache, createBlobStore, mapLimit, memoryCache } from './blo
 import { AuthError, createGitHub } from './github.js';
 import { resizeToJpeg } from './image.js';
 import { displayTimeOfId } from './names.js';
-import { listFiles, publish, remove } from './repo.js';
+import { INCIDENT, draftFor, issueUrl, parseIssueNumbers } from './issues.js';
+import { createIssueFrom, listFiles, publish, remove } from './repo.js';
 import { buildThreads, page, threadRows, threadTextFiles } from './timeline.js';
 
 const TOKEN_KEY = 'home-sns-token';
@@ -24,6 +25,7 @@ const state = {
   loading: false,
   urls: new Map(), // sha → blob URL
   compose: null, // { replyTo, photos: File[] }
+  issue: null, // { file, entry, kind }
 };
 
 // ---- 小さな道具 ----
@@ -191,12 +193,18 @@ function renderRow(row, thread) {
   const parts = [head];
   if (row.parentAuthor) parts.push(el('div', { class: 'reply-to' }, `${row.parentAuthor} への返信`));
   if (entry?.body) parts.push(el('div', { class: 'body' }, entry.body));
+  const nums = parseIssueNumbers(entry?.issue);
+  if (nums.length) {
+    parts.push(el('div', { class: 'issues' }, nums.map((n) => el('a', { href: issueUrl(CONFIG.repo, n), target: '_blank', rel: 'noopener' }, `#${n}`))));
+  }
   const photos = photoFilesOf(file, entry);
   if (photos.length) parts.push(el('div', { class: `photos n${photos.length}` }, photos.map(renderPhoto)));
   const actions = el(
     'div',
     { class: 'actions' },
     el('button', { type: 'button', onclick: () => openCompose({ id: file.id, rootId: thread.rootId, author: file.author }) }, '返信'),
+    el('button', { type: 'button', onclick: () => openIssue(file, entry, null) }, 'Issueにする'),
+    el('button', { type: 'button', onclick: () => openIssue(file, entry, INCIDENT) }, 'インシデントにする'),
     mine ? el('button', { type: 'button', class: 'danger', onclick: () => doDelete(file, entry) }, '消す') : null,
   );
   parts.push(actions);
@@ -314,6 +322,85 @@ async function send(ev) {
   }
 }
 
+// ---- Issue・インシデントにする ----
+
+// kind が null なら、まずマスト・ベター・ナイスを選ばせる
+function openIssue(file, entry, kind) {
+  state.issue = { file, entry, kind: null };
+  $('#issue-error').textContent = '';
+  $('#issue-send').disabled = false;
+  $('#issue-send').textContent = '立てる';
+  if (kind) showIssueDraft(kind);
+  else {
+    $('#issue-title-bar').textContent = 'Issueにする';
+    $('#issue-choose').hidden = false;
+    $('#issue-fields').hidden = true;
+    $('#issue-send').hidden = true;
+  }
+  $('#issue').showModal();
+}
+
+function showIssueDraft(kind) {
+  const { file, entry } = state.issue;
+  state.issue.kind = kind;
+  const d = draftFor(kind, file, entry);
+  const incident = kind === INCIDENT;
+  $('#issue-title-bar').textContent = incident ? 'インシデントにする' : `Issueにする：${kind}`;
+  $('#issue-choose').hidden = true;
+  $('#issue-fields').hidden = false;
+  $('#issue-send').hidden = false;
+  $('#issue-task-fields').hidden = incident;
+  $('#issue-incident-fields').hidden = !incident;
+  $('#issue-title').value = d.title;
+  $('#issue-summary').value = d.summary;
+  $('#issue-consequence').value = '';
+  $('#issue-deadline').value = '';
+  $('#issue-original-time').value = d.originalTime || '';
+  $('#issue-severity').value = '';
+  $('#issue-comment').value = '';
+}
+
+async function sendIssue(ev) {
+  ev.preventDefault();
+  const { file, kind } = state.issue;
+  if (!kind) return;
+  const draft = {
+    kind,
+    title: $('#issue-title').value,
+    summary: $('#issue-summary').value,
+    consequence: $('#issue-consequence').value,
+    deadline: $('#issue-deadline').value,
+    originalTime: $('#issue-original-time').value,
+    severity: $('#issue-severity').value,
+    comment: $('#issue-comment').value,
+  };
+  if (!draft.title.trim()) {
+    $('#issue-error').textContent = 'タイトルを入れてください';
+    return;
+  }
+  const btn = $('#issue-send');
+  btn.disabled = true;
+  btn.textContent = '送信しています...';
+  try {
+    const res = await createIssueFrom(state.gh, CONFIG, { target: file, draft });
+    $('#issue').close();
+    toast(`Issue #${res.number} を立てました`);
+    await refresh();
+  } catch (e) {
+    const msg = e.issueNumber && !/^Issue #/.test(e.message) ? `Issue #${e.issueNumber} は立てましたが、記事に番号を書き足せませんでした。${e.message}` : e.message || String(e);
+    if (e instanceof AuthError) {
+      $('#issue').close();
+      showSetup(e.issueNumber ? msg : e.message);
+    } else {
+      $('#issue-error').textContent = msg;
+    }
+    if (e.issueNumber) btn.hidden = true; // 同じ Issue を2回立てないよう、立てるボタンを隠す
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '立てる';
+  }
+}
+
 // ---- 消す ----
 
 async function doDelete(file, entry) {
@@ -345,6 +432,9 @@ function wire() {
   $('#compose-cancel').addEventListener('click', () => $('#compose').close());
   $('#compose-file').addEventListener('change', addPhotos);
   $('#viewer').addEventListener('click', () => $('#viewer').close());
+  $('#issue-form').addEventListener('submit', sendIssue);
+  $('#issue-cancel').addEventListener('click', () => $('#issue').close());
+  for (const b of document.querySelectorAll('#issue-choose button')) b.addEventListener('click', () => showIssueDraft(b.dataset.kind));
   new IntersectionObserver((es) => {
     if (es.some((e) => e.isIntersecting)) loadMore();
   }, { rootMargin: '400px' }).observe($('#sentinel'));

@@ -63,6 +63,25 @@ try {
     };
   })()`);
   console.log(JSON.stringify(result, null, 2));
+  // Issue の番号のリンクと、下書きの画面
+  const issueCheck = await evaluate(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const links = [...document.querySelectorAll('.issues a')].map((a) => a.textContent + ' ' + a.href);
+    const row = [...document.querySelectorAll('.row')].find((r) => r.querySelector('.body')?.textContent.startsWith('朝ごはん'));
+    [...row.querySelectorAll('button')].find((b) => b.textContent === 'Issueにする').click();
+    const chooseShown = !document.getElementById('issue-choose').hidden;
+    document.querySelector('#issue-choose [data-kind="ベター"]').click();
+    const draft = { bar: document.getElementById('issue-title-bar').textContent, title: document.getElementById('issue-title').value, summary: document.getElementById('issue-summary').value, task: !document.getElementById('issue-task-fields').hidden };
+    document.getElementById('issue-send').click();
+    await sleep(500);
+    const err = document.getElementById('issue-error').textContent;
+    document.getElementById('issue').close();
+    [...row.querySelectorAll('button')].find((b) => b.textContent === 'インシデントにする').click();
+    const inc = { bar: document.getElementById('issue-title-bar').textContent, time: document.getElementById('issue-original-time').value, incident: !document.getElementById('issue-incident-fields').hidden, severities: [...document.querySelectorAll('#issue-severity option')].map((o) => o.textContent) };
+    document.getElementById('issue').close();
+    return { links, chooseShown, draft, errorWhenPostFails: err, inc };
+  })()`);
+  console.log(JSON.stringify(issueCheck, null, 2));
   // 一番下までスクロールして続きを読む
   await evaluate('window.scrollTo(0, document.body.scrollHeight)');
   await sleep(1500);

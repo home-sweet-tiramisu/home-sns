@@ -1,8 +1,8 @@
 // home-sweet-home の 記事/ を読み書きする。
 // 書き込みは Git Data API（blob → tree → commit → ref の更新）で、1回の操作を1つのコミットにまとめる。
 
-import { ConflictError } from './github.js';
-import { bytesToBase64, textToBase64 } from './github.js';
+import { ApiError, ConflictError, base64ToText, bytesToBase64, textToBase64 } from './github.js';
+import { appendIssueToText, buildIssueBody, labelFor } from './issues.js';
 import {
   classifyPath,
   isoTime,
@@ -44,23 +44,31 @@ export async function listFiles(gh, { branch, dir }) {
 }
 
 // ファイルの追加・削除を1つのコミットにする。
-// changes: [{ path, base64 }]（足す）または [{ path, delete: true }]（消す）
+// changes: [{ path, base64 }]（足す）または [{ path, delete: true }]（消す）。
+// changes の代わりに、親のコミットの sha を受け取って changes を返す関数も渡せる。
+// 書き足しのように、最新の中身から作り直す必要があるときに使う。
 // ref の更新が競合したら、最新のコミットの上に作り直してやり直す。
 export async function commitChanges(gh, { branch }, changes, message, { maxRetry = MAX_RETRY } = {}) {
-  // blob は中身だけで決まるので、やり直しのたびに作り直さなくてよい
-  const entries = [];
-  for (const c of changes) {
-    if (c.delete) {
-      entries.push({ path: c.path, mode: '100644', type: 'blob', sha: null });
-    } else {
-      const blob = await gh.createBlob(c.base64);
-      entries.push({ path: c.path, mode: '100644', type: 'blob', sha: blob.sha });
+  // blob は中身だけで決まるので、同じ中身なら作り直さない
+  const blobOf = new Map();
+  async function toEntries(list) {
+    const entries = [];
+    for (const c of list) {
+      if (c.delete) {
+        entries.push({ path: c.path, mode: '100644', type: 'blob', sha: null });
+        continue;
+      }
+      if (!blobOf.has(c.base64)) blobOf.set(c.base64, (await gh.createBlob(c.base64)).sha);
+      entries.push({ path: c.path, mode: '100644', type: 'blob', sha: blobOf.get(c.base64) });
     }
+    return entries;
   }
+  const fixed = typeof changes === 'function' ? null : await toEntries(changes);
   let lastErr;
   for (let attempt = 0; attempt < maxRetry; attempt++) {
     const ref = await gh.getRef(branch);
     const parentSha = ref.object.sha;
+    const entries = fixed || (await toEntries(await changes(parentSha)));
     const parent = await gh.getCommit(parentSha);
     const tree = await gh.createTree(parent.tree.sha, entries);
     const commit = await gh.createCommit(message, tree.sha, [parentSha]);
@@ -124,4 +132,35 @@ export async function remove(gh, cfg, { login, target, files, entry = null }) {
   const kind = target.kind === 'reply' ? '返信' : '記事';
   const res = await commitChanges(gh, cfg.repo, changes, `${kind}を消す：${target.id}`);
   return { ...res, deleted: [...paths] };
+}
+
+// 記事か返信から Issue を立て、その番号を元のファイルの頭の Issue: に書き足す。
+// 相手の記事・返信でもよい。書き足しは1つのコミットにする。
+// target は listFiles の files の1つ。draft は issues.js の draftFor の形を直したもの。
+export async function createIssueFrom(gh, cfg, { target, draft }) {
+  if (!target || (target.kind !== 'post' && target.kind !== 'reply')) throw new Error('Issueにできるのは記事と返信だけです');
+  const title = (draft.title || '').trim();
+  if (!title) throw new Error('タイトルを入れてください');
+  const issue = await gh.createIssue(title, buildIssueBody(draft), [labelFor(draft.kind)]);
+  const number = issue.number;
+  try {
+    await commitChanges(
+      gh,
+      cfg.repo,
+      async (parentSha) => {
+        const cur = await gh.getContent(target.path, parentSha);
+        return [{ path: target.path, base64: textToBase64(appendIssueToText(base64ToText(cur.content), number)) }];
+      },
+      `Issue #${number} を書き足す：${target.id}`,
+    );
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) {
+      const err = new Error(`Issue #${number} は立てましたが、元の記事が消されていたので番号を書き足せませんでした`);
+      err.issueNumber = number;
+      throw err;
+    }
+    e.issueNumber = number; // 立てたあとに書き足しで失敗したことを画面に伝える
+    throw e;
+  }
+  return { number, url: issue.html_url };
 }

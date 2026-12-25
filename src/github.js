@@ -88,6 +88,9 @@ export function createGitHub({ token, owner, repo, fetch: fetchImpl = globalThis
     createBlob: (base64) => request('POST', `${repoBase}/git/blobs`, { body: { content: base64, encoding: 'base64' } }),
     createTree: (baseTree, entries) => request('POST', `${repoBase}/git/trees`, { body: { base_tree: baseTree, tree: entries } }),
     createCommit: (message, tree, parents) => request('POST', `${repoBase}/git/commits`, { body: { message, tree, parents } }),
+    // ある時点のファイルの中身と sha。中身は base64
+    getContent: (path, ref) => request('GET', `${repoBase}/contents/${encodePath(path)}?ref=${encodeURIComponent(ref)}`),
+    createIssue: (title, body, labels) => request('POST', `${repoBase}/issues`, { body: { title, body, labels } }),
     updateRef: (branch, sha) =>
       request('PATCH', `${repoBase}/git/refs/heads/${encodePath(branch)}`, { body: { sha, force: false } }),
   };
@@ -103,6 +106,11 @@ export function bytesToBase64(bytes) {
     bin += String.fromCharCode.apply(null, u8.subarray(i, i + CHUNK));
   }
   return btoa(bin);
+}
+
+export function base64ToText(b64) {
+  const bin = atob(String(b64).replace(/\s/g, ''));
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
 export function textToBase64(text) {

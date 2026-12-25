@@ -73,8 +73,8 @@ button.danger { color: var(--danger); }
 .photos.n1 .photo { aspect-ratio: auto; }
 .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
-.actions button { font-size: 13px; padding: 4px 10px; background: rgba(255, 255, 255, 0.7); }
+.actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+.actions button { font-size: 12px; padding: 4px 8px; background: rgba(255, 255, 255, 0.7); }
 
 .fab {
   position: fixed;
@@ -114,3 +114,16 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
   font-size: 14px;
   z-index: 10;
 }
+
+.choose { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.choose p { margin: 0; }
+.choose button { text-align: left; display: flex; flex-direction: column; gap: 2px; }
+.choose small { color: var(--muted); font-size: 12px; }
+.fields { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.fields > div { display: flex; flex-direction: column; gap: 10px; }
+.fields label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #444; }
+.fields input, .fields textarea, .fields select { font: inherit; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+#issue-error { padding: 0 12px 12px; margin: 0; }
+.actions { flex-wrap: wrap; }
+.issues { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.issues a { font-size: 13px; color: #0b57d0; text-decoration: none; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.7); }
