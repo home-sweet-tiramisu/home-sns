@@ -12,9 +12,10 @@ export const CONFIG = {
   },
 
   // 使える人。login が空の人は誰とも一致しない
+  // color は昼の地の色、darkColor は夜の色づかいのときの地の色
   users: [
-    { login: 'corgi-dog-dog', color: '#dcf3dc' }, // 薄い緑
-    { login: '', color: '#d8ecfb' }, // 彼女。アカウント名が決まったら login に書く。水色
+    { login: 'corgi-dog-dog', color: '#dcf3dc', darkColor: '#1e3a24' }, // 薄い緑
+    { login: '', color: '#d8ecfb', darkColor: '#163650' }, // 彼女。アカウント名が決まったら login に書く。水色
   ],
 
   // 写真を送る前に縮める大きさと画質

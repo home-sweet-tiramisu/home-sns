@@ -26,6 +26,7 @@ const state = {
   urls: new Map(), // sha → blob URL
   compose: null, // { replyTo, photos: File[] }
   issue: null, // { file, entry, kind }
+  menu: null, // その他のメニューを開いた行 { file, entry }
 };
 
 // ---- 小さな道具 ----
@@ -68,8 +69,12 @@ function handleError(e) {
   toast(e.message || String(e));
 }
 
-function colorOf(login) {
-  return findUser(CONFIG.users, login)?.color || '#eeeeee';
+// 投稿者ごとの地の色を、昼と夜の2つの CSS 変数で渡す
+function userColorStyle(login) {
+  const u = findUser(CONFIG.users, login);
+  if (!u) return '';
+  // 夜の色がなければ、夜は地の色を付けない（昼の薄い色の上に夜の白い字が乗らないようにする）
+  return `--user-bg:${u.color}${u.darkColor ? `;--user-bg-dark:${u.darkColor}` : ''}`;
 }
 
 // ---- 初回の設定 ----
@@ -109,7 +114,7 @@ async function start() {
     }
     state.me = acc;
     $('#me').textContent = acc.login;
-    $('#me').style.background = acc.color;
+    $('#me').setAttribute('style', userColorStyle(acc.login));
     showScreen('main');
     if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
     await refresh();
@@ -128,6 +133,8 @@ async function refresh() {
   if (state.loading) return;
   state.loading = true;
   $('#refresh').disabled = true;
+  $('#list-error').hidden = true;
+  $('#more-error').hidden = true;
   try {
     const { files } = await listFiles(state.gh, CONFIG.repo);
     state.files = files;
@@ -139,7 +146,16 @@ async function refresh() {
     state.loading = false;
     await loadMore();
   } catch (e) {
-    handleError(e);
+    if (e instanceof AuthError) handleError(e);
+    else {
+      // 一覧の場所に理由と「やり直す」を出す。記事が0件の「まだ記事がありません」とは出し分ける
+      console.error(e);
+      $('#timeline').replaceChildren();
+      $('#empty').hidden = true;
+      $('#more').hidden = true;
+      $('#list-error-message').textContent = `記事を読み込めませんでした。${e.message || ''}`;
+      $('#list-error').hidden = false;
+    }
   } finally {
     state.loading = false;
     $('#refresh').disabled = false;
@@ -150,6 +166,7 @@ async function loadMore() {
   if (state.loading || state.offset >= state.threads.length) return;
   state.loading = true;
   $('#more').hidden = false;
+  $('#more-error').hidden = true;
   let ok = false;
   try {
     const batch = page(state.threads, state.offset, CONFIG.pageSize);
@@ -162,10 +179,14 @@ async function loadMore() {
     state.offset += batch.length;
     ok = true;
   } catch (e) {
-    handleError(e);
+    if (e instanceof AuthError) handleError(e);
+    else {
+      console.error(e);
+      $('#more-error').hidden = false;
+    }
   } finally {
     state.loading = false;
-    $('#more').hidden = state.offset >= state.threads.length;
+    $('#more').hidden = !ok || state.offset >= state.threads.length;
   }
   // 画面が短くて一番下がまだ見えているなら、続きを読む
   const s = $('#sentinel').getBoundingClientRect();
@@ -191,11 +212,11 @@ function renderRow(row, thread) {
     el('time', { datetime: entry?.time || '' }, displayTimeOfId(file.id)),
   );
   const parts = [head];
-  if (row.parentAuthor) parts.push(el('div', { class: 'reply-to' }, `${row.parentAuthor} への返信`));
+  if (row.parentAuthor) parts.push(el('div', { class: 'reply-to' }, `${row.parentAuthor}への返信`));
   if (entry?.body) parts.push(el('div', { class: 'body' }, entry.body));
   const nums = parseIssueNumbers(entry?.issue);
   if (nums.length) {
-    parts.push(el('div', { class: 'issues' }, nums.map((n) => el('a', { href: issueUrl(CONFIG.repo, n), target: '_blank', rel: 'noopener' }, `#${n}`))));
+    parts.push(el('div', { class: 'issues' }, nums.map((n) => el('a', { href: issueUrl(CONFIG.repo, n), target: '_blank', rel: 'noopener', 'aria-label': `Issue #${n}` }, `#${n}`))));
   }
   const photos = photoFilesOf(file, entry);
   if (photos.length) parts.push(el('div', { class: `photos n${photos.length}` }, photos.map(renderPhoto)));
@@ -203,12 +224,10 @@ function renderRow(row, thread) {
     'div',
     { class: 'actions' },
     el('button', { type: 'button', onclick: () => openCompose({ id: file.id, rootId: thread.rootId, author: file.author }) }, '返信'),
-    el('button', { type: 'button', onclick: () => openIssue(file, entry, null) }, 'Issueにする'),
-    el('button', { type: 'button', onclick: () => openIssue(file, entry, INCIDENT) }, 'インシデントにする'),
-    mine ? el('button', { type: 'button', class: 'danger', onclick: () => doDelete(file, entry) }, '消す') : null,
+    el('button', { type: 'button', class: 'more', 'aria-label': 'その他', 'aria-haspopup': 'menu', onclick: () => openMenu(file, entry, mine) }, '…'),
   );
   parts.push(actions);
-  return el('div', { class: cls, style: `background:${colorOf(file.author)}` }, parts);
+  return el('div', { class: cls, style: userColorStyle(file.author) }, parts);
 }
 
 function photoFilesOf(file, entry) {
@@ -247,11 +266,25 @@ function openViewer(src) {
   $('#viewer').showModal();
 }
 
+// ---- その他のメニュー ----
+
+function openMenu(file, entry, mine) {
+  state.menu = { file, entry };
+  $('#menu-delete-group').hidden = !mine;
+  $('#menu').showModal();
+}
+
+function fromMenu(fn) {
+  const m = state.menu;
+  $('#menu').close();
+  if (m) fn(m.file, m.entry);
+}
+
 // ---- 書く ----
 
 function openCompose(replyTo = null) {
   state.compose = { replyTo, photos: [] };
-  $('#compose-title').textContent = replyTo ? `${replyTo.author} への返信` : '新しい記事';
+  $('#compose-title').textContent = replyTo ? `${replyTo.author}への返信` : '記事の投稿';
   $('#compose-body').value = '';
   $('#compose-error').textContent = '';
   $('#compose-send').disabled = false;
@@ -261,7 +294,18 @@ function openCompose(replyTo = null) {
 }
 
 function sendLabel() {
-  return state.compose?.replyTo ? '返信する' : '投稿';
+  return state.compose?.replyTo ? '返信' : '投稿';
+}
+
+// 本文か写真があるときは、閉じる前に確かめる
+function closeCompose() {
+  const c = state.compose;
+  const dirty = c && ($('#compose-body').value.trim() || c.photos.length);
+  if (dirty) {
+    const what = c.replyTo ? '返信' : '記事';
+    if (!confirm(`書きかけの${what}を破棄しますか？`)) return;
+  }
+  $('#compose').close();
 }
 
 function renderComposePhotos() {
@@ -273,7 +317,7 @@ function renderComposePhotos() {
         'div',
         { class: 'thumb' },
         el('img', { src: URL.createObjectURL(file), alt: '' }),
-        el('button', { type: 'button', 'aria-label': '外す', onclick: () => { state.compose.photos.splice(i, 1); renderComposePhotos(); } }, '×'),
+        el('button', { type: 'button', 'aria-label': '写真を外す', onclick: () => { state.compose.photos.splice(i, 1); renderComposePhotos(); } }, el('span', { 'aria-hidden': 'true' }, '×')),
       ),
     ),
   );
@@ -286,7 +330,7 @@ function addPhotos(ev) {
   const max = CONFIG.photo.maxCount;
   const picked = [...ev.target.files];
   const room = max - state.compose.photos.length;
-  if (picked.length > room) toast(`写真は${max}枚までです。先の${room}枚だけ付けました`);
+  if (picked.length > room) toast(`写真は${max}枚までです。先の${room}枚だけ添付しました。`);
   state.compose.photos.push(...picked.slice(0, Math.max(0, room)));
   ev.target.value = '';
   renderComposePhotos();
@@ -297,12 +341,12 @@ async function send(ev) {
   const c = state.compose;
   const body = $('#compose-body').value;
   if (!body.trim() && c.photos.length === 0) {
-    $('#compose-error').textContent = '本文か写真を入れてください';
+    $('#compose-error').textContent = '本文か写真を入れてください。';
     return;
   }
   const btn = $('#compose-send');
   btn.disabled = true;
-  btn.textContent = '送信しています...';
+  btn.textContent = '送信しています…';
   try {
     const photos = [];
     for (const f of c.photos) photos.push(await resizeToJpeg(f, CONFIG.photo));
@@ -329,10 +373,10 @@ function openIssue(file, entry, kind) {
   state.issue = { file, entry, kind: null };
   $('#issue-error').textContent = '';
   $('#issue-send').disabled = false;
-  $('#issue-send').textContent = '立てる';
+  $('#issue-send').textContent = '作成';
   if (kind) showIssueDraft(kind);
   else {
-    $('#issue-title-bar').textContent = 'Issueにする';
+    $('#issue-title-bar').textContent = 'Issueの作成';
     $('#issue-choose').hidden = false;
     $('#issue-fields').hidden = true;
     $('#issue-send').hidden = true;
@@ -345,7 +389,7 @@ function showIssueDraft(kind) {
   state.issue.kind = kind;
   const d = draftFor(kind, file, entry);
   const incident = kind === INCIDENT;
-  $('#issue-title-bar').textContent = incident ? 'インシデントにする' : `Issueにする：${kind}`;
+  $('#issue-title-bar').textContent = incident ? 'インシデントの作成' : `Issueの作成：${kind}`;
   $('#issue-choose').hidden = true;
   $('#issue-fields').hidden = false;
   $('#issue-send').hidden = false;
@@ -375,29 +419,29 @@ async function sendIssue(ev) {
     comment: $('#issue-comment').value,
   };
   if (!draft.title.trim()) {
-    $('#issue-error').textContent = 'タイトルを入れてください';
+    $('#issue-error').textContent = 'タイトルを入れてください。';
     return;
   }
   const btn = $('#issue-send');
   btn.disabled = true;
-  btn.textContent = '送信しています...';
+  btn.textContent = '送信しています…';
   try {
     const res = await createIssueFrom(state.gh, CONFIG, { target: file, draft });
     $('#issue').close();
-    toast(`Issue #${res.number} を立てました`);
+    toast(`Issue #${res.number}を作成しました。`);
     await refresh();
   } catch (e) {
-    const msg = e.issueNumber && !/^Issue #/.test(e.message) ? `Issue #${e.issueNumber} は立てましたが、記事に番号を書き足せませんでした。${e.message}` : e.message || String(e);
+    const msg = e.issueNumber && !/^Issue #/.test(e.message) ? `Issue #${e.issueNumber}は作成しましたが、記事に番号を書き足せませんでした。${e.message}` : e.message || String(e);
     if (e instanceof AuthError) {
       $('#issue').close();
       showSetup(e.issueNumber ? msg : e.message);
     } else {
       $('#issue-error').textContent = msg;
     }
-    if (e.issueNumber) btn.hidden = true; // 同じ Issue を2回立てないよう、立てるボタンを隠す
+    if (e.issueNumber) btn.hidden = true; // 同じ Issue を2回作らないよう、作成のボタンを隠す
   } finally {
     btn.disabled = false;
-    btn.textContent = '立てる';
+    btn.textContent = '作成';
   }
 }
 
@@ -423,15 +467,40 @@ function wire() {
   $('#refresh').addEventListener('click', () => refresh());
   $('#new-post').addEventListener('click', () => openCompose(null));
   $('#settings').addEventListener('click', () => {
-    if (confirm('トークンを貼り直しますか？いまのトークンはこの端末から消えます。')) {
+    if (confirm('トークンを変更しますか？いまのトークンはこの端末から消えます。')) {
       localStorage.removeItem(TOKEN_KEY);
       showSetup();
     }
   });
   $('#compose-form').addEventListener('submit', send);
-  $('#compose-cancel').addEventListener('click', () => $('#compose').close());
+  $('#compose-cancel').addEventListener('click', closeCompose);
+  // iPhoneにはないが、Escキーで閉じるときも確かめる
+  $('#compose').addEventListener('cancel', (ev) => {
+    ev.preventDefault();
+    closeCompose();
+  });
   $('#compose-file').addEventListener('change', addPhotos);
   $('#viewer').addEventListener('click', () => $('#viewer').close());
+  $('#list-error-retry').addEventListener('click', () => refresh());
+  $('#more-error-retry').addEventListener('click', () => loadMore());
+  $('#menu-issue').addEventListener('click', () => fromMenu((f, e) => openIssue(f, e, null)));
+  $('#menu-incident').addEventListener('click', () => fromMenu((f, e) => openIssue(f, e, INCIDENT)));
+  $('#menu-delete').addEventListener('click', () => fromMenu((f, e) => doDelete(f, e)));
+  $('#menu-cancel').addEventListener('click', () => $('#menu').close());
+  // メニューの外を押したら閉じる
+  $('#menu').addEventListener('click', (ev) => {
+    if (ev.target === $('#menu')) $('#menu').close();
+  });
+  // キーボードが出ても入力欄が隠れないよう、見えている高さを CSS に渡す
+  const vv = window.visualViewport;
+  if (vv) {
+    const setVvh = () => document.documentElement.style.setProperty('--vvh', `${vv.height}px`);
+    vv.addEventListener('resize', setVvh);
+    setVvh();
+  }
+  document.addEventListener('focusin', (ev) => {
+    if (ev.target.closest?.('.sheet')) setTimeout(() => ev.target.scrollIntoView({ block: 'nearest' }), 300);
+  });
   $('#issue-form').addEventListener('submit', sendIssue);
   $('#issue-cancel').addEventListener('click', () => $('#issue').close());
   for (const b of document.querySelectorAll('#issue-choose button')) b.addEventListener('click', () => showIssueDraft(b.dataset.kind));

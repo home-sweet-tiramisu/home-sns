@@ -32,13 +32,13 @@ export function buildIssueBody(d) {
     const sev = SEVERITIES.includes(d.severity) ? d.severity : SEVERITY_PLACEHOLDER;
     return [section('概要', d.summary), section('元の記事の日時', d.originalTime), section('重要度', sev), section('コメント', d.comment)].join('\n');
   }
-  if (!ISSUE_KINDS.includes(d.kind)) throw new Error(`種類が正しくありません：${d.kind}`);
+  if (!ISSUE_KINDS.includes(d.kind)) throw new Error(`種類が正しくありません。（${d.kind}）`);
   return [section('概要', d.summary), section('やらないと起きること', d.consequence), section('期限', d.deadline)].join('\n');
 }
 
 export function labelFor(kind) {
   if (kind === INCIDENT || ISSUE_KINDS.includes(kind)) return kind;
-  throw new Error(`種類が正しくありません：${kind}`);
+  throw new Error(`種類が正しくありません。（${kind}）`);
 }
 
 // 「Issue: 12, 15」を [12, 15] にする
@@ -54,9 +54,9 @@ export function parseIssueNumbers(value) {
 // ファイルの頭に Issue の番号を書き足す。すでに番号があれば後ろに並べる。ほかの行は変えない
 export function appendIssueToText(text, number) {
   const src = text.replace(/\r\n?/g, '\n');
-  if (!src.startsWith('---\n')) throw new Error('ファイルの頭の形が正しくありません');
+  if (!src.startsWith('---\n')) throw new Error('ファイルの頭の形が正しくありません。');
   const end = src.indexOf('\n---', 3);
-  if (end < 0) throw new Error('ファイルの頭の形が正しくありません');
+  if (end < 0) throw new Error('ファイルの頭の形が正しくありません。');
   const head = src.slice(4, end).split('\n');
   const rest = src.slice(end);
   const i = head.findIndex((l) => /^Issue:/.test(l));

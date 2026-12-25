@@ -21,6 +21,8 @@
     const path = decodeURIComponent(u.pathname) + u.search;
     const raw = init.headers?.Accept === 'application/vnd.github.raw+json';
     window.__requests.push(`${init.method || 'GET'} ${path}`);
+    // 読めないときの画面を確かめるとき、window.__fail を true にする
+    if (window.__fail) return new Response('{"message":"preview"}', { status: 500 });
     const hit = fx.responses[`${raw ? 'RAW ' : ''}${path}`];
     if (!hit || (init.method && init.method !== 'GET')) return new Response('{"message":"preview"}', { status: 500 });
     return new Response(b64(hit.body), { status: hit.status });

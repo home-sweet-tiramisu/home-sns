@@ -38,7 +38,7 @@ export async function resizeToJpeg(file, { maxLongSide, jpegQuality }) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(src, 0, 0, width, height);
   const blob = await new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('写真を読み込めませんでした'))), 'image/jpeg', jpegQuality),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('写真を読み込めませんでした。'))), 'image/jpeg', jpegQuality),
   );
   canvas.width = canvas.height = 0; // iPhone の canvas のメモリを早めに返す
   return new Uint8Array(await blob.arrayBuffer());

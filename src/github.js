@@ -23,7 +23,7 @@ export class ApiError extends Error {
 }
 
 export class ConflictError extends ApiError {
-  constructor(message = '送信できませんでした。もう一度送ってください。') {
+  constructor(message = '送信できませんでした。もう一度送信してください。') {
     super(409, message);
     this.name = 'ConflictError';
   }
@@ -67,9 +67,9 @@ export function createGitHub({ token, owner, repo, fetch: fetchImpl = globalThis
         throw new ConflictError();
       }
       if (res.status === 403 || res.status === 404) {
-        throw new ApiError(res.status, `リポジトリ ${owner}/${repo} を読めません。トークンの対象リポジトリと権限を確かめてください。（${res.status} ${msg}）`);
+        throw new ApiError(res.status, `リポジトリ${owner}/${repo}を読めません。トークンの対象リポジトリと権限を確かめてください。（${res.status} ${msg}）`);
       }
-      throw new ApiError(res.status, `GitHubがエラーを返しました（${res.status} ${msg}）`);
+      throw new ApiError(res.status, `GitHubがエラーを返しました。（${res.status} ${msg}）`);
     }
     if (raw) return res.arrayBuffer();
     if (res.status === 204) return null;

@@ -1,12 +1,43 @@
+/* 色は昼と夜の2組。字の色は、どの地の色の上でも 4.5:1 以上になるよう選んでいる（test/ui-text.test.mjs で確かめる） */
 :root {
+  color-scheme: light dark;
   --bg: #fafaf7;
-  --fg: #222;
-  --muted: #777;
-  --line: #ddd;
+  --surface: #ffffff;
+  --fg: #1c1c1e;
+  --muted: #545454;
+  --line: #c8c8c8;
   --danger: #b3261e;
-  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
-  color: var(--fg);
-  background: var(--bg);
+  --link: #0b57d0;
+  --accent: #0b57d0;
+  --on-accent: #ffffff;
+  --btn-bg: #ffffff;
+  --deleted-bg: #ececec;
+  --backdrop: rgba(0, 0, 0, 0.4);
+  --tap: 44px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121212;
+    --surface: #1c1c1e;
+    --fg: #f2f2f2;
+    --muted: #b0b0b0;
+    --line: #48484a;
+    --danger: #ff7b72;
+    --link: #8ab4f8;
+    --accent: #8ab4f8;
+    --on-accent: #121212;
+    --btn-bg: #2c2c2e;
+    --deleted-bg: #2a2a2a;
+    --backdrop: rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* iPhoneの「文字サイズ」の設定に追いつくよう、根の字の大きさを -apple-system-body にする。
+   ほかのブラウザでは前の行の 17px 相当が残る。ほかの大きさはすべて rem で書く */
+html {
+  font-size: 106.25%;
+  font: -apple-system-body;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -16,29 +47,54 @@ body {
   margin: 0;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   min-height: 100vh;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--fg);
+  background: var(--bg);
 }
 
 [hidden] { display: none !important; }
 
+a { color: var(--link); }
+
 button, .button {
   font: inherit;
-  font-size: 15px;
-  padding: 8px 14px;
+  font-size: 0.94rem;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 14px;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
+  border-radius: 10px;
+  background: var(--btn-bg);
   color: var(--fg);
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
-button:disabled { opacity: 0.5; }
-button.danger { color: var(--danger); }
+button:disabled { opacity: 0.6; }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.danger { color: var(--danger); }
 
 .center { text-align: center; padding: 24px 16px; }
 .muted { color: var(--muted); }
 .error { color: var(--danger); min-height: 1em; }
 
-#setup form { display: flex; flex-direction: column; gap: 12px; max-width: 420px; margin: 0 auto; }
-#setup input { font-size: 16px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+#setup form { display: flex; flex-direction: column; gap: 12px; max-width: 420px; margin: 0 auto; text-align: left; }
+#setup a { align-self: flex-start; min-height: var(--tap); display: inline-flex; align-items: center; }
+
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+.field input, .field textarea, .field select {
+  font: inherit;
+  font-size: 1rem;
+  color: var(--fg);
+  min-height: var(--tap);
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
 
 .bar {
   position: sticky;
@@ -47,86 +103,149 @@ button.danger { color: var(--danger); }
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 6px 12px;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 .bar .spacer { flex: 1; }
-.me { padding: 4px 10px; border-radius: 999px; font-size: 14px; }
+.bar-title { flex: 1; text-align: center; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me { padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; background: var(--user-bg); }
 
-#timeline { padding: 8px 8px 96px; display: flex; flex-direction: column; gap: 12px; }
+.notice { text-align: center; padding: 16px; }
+.notice p { margin: 0 0 8px; }
+
+#timeline { padding: 8px 8px 112px; display: flex; flex-direction: column; gap: 12px; }
 
 .thread { display: flex; flex-direction: column; gap: 6px; }
 
-.row { border-radius: 12px; padding: 10px 12px; }
+.row { border-radius: 12px; padding: 10px 12px; background: var(--user-bg, var(--surface)); }
 .row.depth-1 { margin-left: 24px; }
-.row.deleted { background: #f0f0f0; color: var(--muted); font-size: 14px; }
+.row.deleted { background: var(--deleted-bg); color: var(--muted); font-size: 0.85rem; }
 
-.row-head { display: flex; gap: 8px; align-items: baseline; font-size: 13px; color: #444; }
-.author { font-weight: 600; }
-.reply-to { font-size: 12px; color: var(--muted); margin-top: 2px; }
-.body { white-space: pre-wrap; word-break: break-word; margin-top: 6px; font-size: 16px; line-height: 1.5; }
+@media (prefers-color-scheme: dark) {
+  .row, .me { background: var(--user-bg-dark, var(--surface)); }
+  .row.deleted { background: var(--deleted-bg); }
+}
+
+.row-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); }
+.author { font-weight: 600; color: var(--fg); }
+.reply-to { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+.body { white-space: pre-wrap; word-break: break-word; margin-top: 4px; font-size: 1rem; }
 
 .photos { display: grid; gap: 4px; margin-top: 8px; grid-template-columns: 1fr 1fr; }
 .photos.n1 { grid-template-columns: 1fr; }
-.photo { padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #ddd; aspect-ratio: 1; }
+.photo { padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--deleted-bg); aspect-ratio: 1; min-height: 0; }
 .photos.n1 .photo { aspect-ratio: auto; }
 .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-.actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
-.actions button { font-size: 12px; padding: 4px 8px; background: rgba(255, 255, 255, 0.7); }
+.issues { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.issues a { font-size: 0.85rem; min-height: var(--tap); min-width: var(--tap); display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
+
+.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.actions button { font-size: 0.85rem; }
+.actions .more { font-size: 1.1rem; letter-spacing: 0.05em; }
 
 .fab {
   position: fixed;
   right: calc(16px + env(safe-area-inset-right));
   bottom: calc(16px + env(safe-area-inset-bottom));
+  min-height: 52px;
   border-radius: 999px;
-  padding: 14px 22px;
+  padding: 0 24px;
   background: var(--fg);
-  color: #fff;
+  color: var(--bg);
   border: 0;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
-dialog { border: 0; padding: 0; width: 100%; max-width: 560px; border-radius: 12px; }
-dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
-#compose-form { display: flex; flex-direction: column; }
-#compose-body { font: inherit; font-size: 16px; border: 0; padding: 12px; resize: vertical; min-height: 140px; }
-.thumbs { display: flex; gap: 6px; padding: 0 12px; flex-wrap: wrap; }
-.thumb { position: relative; width: 72px; height: 72px; }
-.thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
-.thumb button { position: absolute; top: -6px; right: -6px; padding: 0 6px; border-radius: 999px; font-size: 13px; }
-.compose-foot { display: flex; align-items: center; gap: 12px; padding: 12px; }
-#compose-error { padding: 0 12px 12px; margin: 0; }
+/* 書く画面・下書きの画面。キーボードが出ると --vvh（見えている高さ）が縮み、中身はその中でスクロールする */
+dialog { border: 0; padding: 0; color: var(--fg); background: var(--surface); }
+dialog::backdrop { background: var(--backdrop); }
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(var(--vvh, 100dvh) - 16px);
+  border-radius: 14px;
+  margin: auto;
+}
+.sheet form { display: flex; flex-direction: column; max-height: inherit; }
+.sheet.full {
+  max-width: none;
+  width: 100%;
+  height: var(--vvh, 100dvh);
+  max-height: var(--vvh, 100dvh);
+  margin: 0;
+  inset: 0 auto auto 0;
+  border-radius: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+.sheet.full form { height: 100%; }
+.sheet-bar { position: static; background: var(--surface); flex: none; }
+.sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; padding-bottom: env(safe-area-inset-bottom); }
+.close { border: 0; background: transparent; font-size: 1.6rem; line-height: 1; color: var(--muted); padding: 0; }
 
-#viewer { background: transparent; max-width: 100vw; max-height: 100vh; }
-#viewer img { max-width: 100vw; max-height: 100vh; display: block; }
+#compose-body { font: inherit; font-size: 1rem; color: var(--fg); background: var(--surface); width: 100%; border: 0; padding: 12px; resize: vertical; min-height: 140px; display: block; }
+.thumbs { display: flex; gap: 8px; padding: 0 12px; flex-wrap: wrap; }
+.thumb { position: relative; width: 80px; height: 80px; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+/* 外すボタンは見た目は小さな丸、押せる範囲は 44px */
+.thumb button { position: absolute; top: -12px; right: -12px; width: var(--tap); height: var(--tap); padding: 0; border: 0; background: transparent; }
+.thumb button span { width: 24px; height: 24px; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: center; }
+.compose-foot { display: flex; align-items: center; gap: 12px; padding: 12px; }
+#compose-error, #issue-error { padding: 0 12px 12px; margin: 0; }
+
+.choose { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.choose p { margin: 0; }
+.choose button { justify-content: flex-start; text-align: left; flex-direction: column; align-items: flex-start; padding: 8px 14px; gap: 2px; }
+.choose small { color: var(--muted); font-size: 0.8rem; }
+.fields { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+.fields > div { display: flex; flex-direction: column; gap: 12px; }
+
+/* その他のメニュー：画面の下から出る */
+.action-sheet {
+  width: calc(100% - 16px);
+  max-width: 560px;
+  margin: auto auto calc(8px + env(safe-area-inset-bottom));
+  background: transparent;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+}
+.action-sheet[open] { display: flex; }
+.action-group { display: flex; flex-direction: column; background: var(--surface); border-radius: 14px; overflow: hidden; }
+.action-group button { border: 0; border-radius: 0; min-height: 56px; font-size: 1rem; background: var(--surface); color: var(--link); }
+.action-group button + button { border-top: 1px solid var(--line); }
+.action-group button.danger { color: var(--danger); }
+.action-group button.strong { font-weight: 600; }
+
+/* 写真の拡大：画面いっぱい */
+#viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; inset: 0; background: #000; }
+#viewer[open] { display: flex; align-items: center; justify-content: center; }
+#viewer img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.viewer-close {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.5);
+}
 
 #toast {
   position: fixed;
   left: 16px;
   right: 16px;
-  bottom: calc(80px + env(safe-area-inset-bottom));
-  background: #333;
-  color: #fff;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  background: var(--fg);
+  color: var(--bg);
   padding: 10px 14px;
-  border-radius: 8px;
-  font-size: 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
   z-index: 10;
 }
 
-.choose { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
-.choose p { margin: 0; }
-.choose button { text-align: left; display: flex; flex-direction: column; gap: 2px; }
-.choose small { color: var(--muted); font-size: 12px; }
-.fields { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
-.fields > div { display: flex; flex-direction: column; gap: 10px; }
-.fields label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #444; }
-.fields input, .fields textarea, .fields select { font: inherit; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-#issue-error { padding: 0 12px 12px; margin: 0; }
-.actions { flex-wrap: wrap; }
-.issues { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-.issues a { font-size: 13px; color: #0b57d0; text-decoration: none; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.7); }
-
-.bar-title { flex: 1; }
-.close { width: 44px; height: 44px; padding: 0; border: 0; background: transparent; font-size: 26px; line-height: 1; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; margin-right: -8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .action-sheet[open] { animation: rise 0.18s ease-out; }
+  @keyframes rise { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+}

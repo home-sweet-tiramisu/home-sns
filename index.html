@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#fafaf7">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fafaf7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -25,8 +27,11 @@
     <p>GitHubで作ったトークンを貼ってください。トークンはこの端末の中にだけ保存します。</p>
     <p id="setup-message" class="error"></p>
     <form id="setup-form">
-      <input id="token-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" required>
-      <button type="submit">保存する</button>
+      <label class="field">トークン
+        <input id="token-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" required>
+      </label>
+      <a href="https://github.com/home-sweet-tiramisu/home-sns#1-トークンを作る" target="_blank" rel="noopener">トークンの作り方</a>
+      <button type="submit" class="primary">保存</button>
     </form>
   </section>
 
@@ -45,69 +50,97 @@
       <span id="me" class="me"></span>
       <span class="spacer"></span>
       <button id="refresh" type="button">更新</button>
-      <button id="settings" type="button" aria-label="トークンを貼り直す">設定</button>
+      <button id="settings" type="button">トークンを変更</button>
     </header>
+    <div id="list-error" class="notice" hidden>
+      <p id="list-error-message" class="error"></p>
+      <button id="list-error-retry" type="button">やり直す</button>
+    </div>
     <p id="empty" class="center muted" hidden>まだ記事がありません。</p>
     <div id="timeline"></div>
-    <p id="more" class="center muted" hidden>続きを読んでいます…</p>
+    <p id="more" class="center muted" hidden>続きを読み込んでいます…</p>
+    <div id="more-error" class="notice" hidden>
+      <p class="error">続きを読み込めませんでした。</p>
+      <button id="more-error-retry" type="button">やり直す</button>
+    </div>
     <div id="sentinel"></div>
-    <button id="new-post" type="button" class="fab" aria-label="新しい記事">書く</button>
+    <button id="new-post" type="button" class="fab">書く</button>
   </section>
 
-  <dialog id="compose">
+  <dialog id="compose" class="sheet">
     <form id="compose-form" method="dialog">
-      <header class="bar">
-        <strong id="compose-title" class="bar-title"></strong>
-        <button id="compose-send" type="submit">投稿</button>
+      <header class="bar sheet-bar">
         <button id="compose-cancel" type="button" class="close" aria-label="閉じる">×</button>
+        <strong id="compose-title" class="bar-title"></strong>
+        <button id="compose-send" type="submit" class="primary">投稿</button>
       </header>
-      <textarea id="compose-body" rows="6" placeholder="今日のこと"></textarea>
-      <div id="compose-photos" class="thumbs"></div>
-      <div class="compose-foot">
-        <label id="compose-add" class="button">写真を添付<input id="compose-file" type="file" accept="image/*" multiple hidden></label>
-        <span id="compose-count" class="muted"></span>
+      <div class="sheet-body">
+        <textarea id="compose-body" rows="6" placeholder="今日のこと" aria-label="本文"></textarea>
+        <div id="compose-photos" class="thumbs"></div>
+        <div class="compose-foot">
+          <label id="compose-add" class="button">写真を添付<input id="compose-file" type="file" accept="image/*" multiple hidden></label>
+          <span id="compose-count" class="muted"></span>
+        </div>
+        <p id="compose-error" class="error"></p>
       </div>
-      <p id="compose-error" class="error"></p>
     </form>
   </dialog>
 
-  <dialog id="issue">
+  <dialog id="issue" class="sheet full">
     <form id="issue-form" method="dialog">
-      <header class="bar">
-        <button id="issue-cancel" type="button">やめる</button>
-        <strong id="issue-title-bar"></strong>
-        <button id="issue-send" type="submit">立てる</button>
+      <header class="bar sheet-bar">
+        <button id="issue-cancel" type="button" class="close" aria-label="閉じる">×</button>
+        <strong id="issue-title-bar" class="bar-title"></strong>
+        <button id="issue-send" type="submit" class="primary">作成</button>
       </header>
-      <div id="issue-choose" class="choose">
-        <p class="muted">どれにしますか</p>
-        <button type="button" data-kind="マスト">マスト<small>やらなければならないこと</small></button>
-        <button type="button" data-kind="ベター">ベター<small>マストとナイスの中間</small></button>
-        <button type="button" data-kind="ナイス">ナイス<small>やれるといいこと</small></button>
-      </div>
-      <div id="issue-fields" class="fields">
-        <label>タイトル<input id="issue-title" type="text" required></label>
-        <label>概要<textarea id="issue-summary" rows="5"></textarea></label>
-        <div id="issue-task-fields">
-          <label>やらないと起きること<textarea id="issue-consequence" rows="3"></textarea></label>
-          <label>期限<input id="issue-deadline" type="text"></label>
+      <div class="sheet-body">
+        <div id="issue-choose" class="choose">
+          <p>ひな形を選んでください</p>
+          <button type="button" data-kind="マスト">マスト<small>やらなければならないこと</small></button>
+          <button type="button" data-kind="ベター">ベター<small>マストとナイスの中間</small></button>
+          <button type="button" data-kind="ナイス">ナイス<small>やれるといいこと</small></button>
         </div>
-        <div id="issue-incident-fields">
-          <label>元の記事の日時<input id="issue-original-time" type="text"></label>
-          <label>重要度<select id="issue-severity">
-            <option value="">選ばない</option>
-            <option value="高">高</option>
-            <option value="中">中</option>
-            <option value="低">低</option>
-            <option value="0">0</option>
-          </select></label>
-          <label>コメント<textarea id="issue-comment" rows="3"></textarea></label>
+        <div id="issue-fields" class="fields">
+          <label class="field">タイトル<input id="issue-title" type="text"></label>
+          <label class="field">概要<textarea id="issue-summary" rows="5"></textarea></label>
+          <div id="issue-task-fields">
+            <label class="field">やらないと起きること<textarea id="issue-consequence" rows="3"></textarea></label>
+            <label class="field">期限<input id="issue-deadline" type="text"></label>
+          </div>
+          <div id="issue-incident-fields">
+            <label class="field">元の記事の日時<input id="issue-original-time" type="text"></label>
+            <label class="field">重要度<select id="issue-severity">
+              <option value="">未選択</option>
+              <option value="高">高</option>
+              <option value="中">中</option>
+              <option value="低">低</option>
+              <option value="0">0</option>
+            </select></label>
+            <label class="field">コメント<textarea id="issue-comment" rows="3"></textarea></label>
+          </div>
         </div>
+        <p id="issue-error" class="error"></p>
       </div>
-      <p id="issue-error" class="error"></p>
     </form>
   </dialog>
 
-  <dialog id="viewer"><img id="viewer-img" alt=""></dialog>
+  <dialog id="menu" class="action-sheet">
+    <div class="action-group">
+      <button id="menu-issue" type="button">issue化</button>
+      <button id="menu-incident" type="button">インシデント化</button>
+    </div>
+    <div id="menu-delete-group" class="action-group">
+      <button id="menu-delete" type="button" class="danger">消す</button>
+    </div>
+    <div class="action-group">
+      <button id="menu-cancel" type="button" class="strong">キャンセル</button>
+    </div>
+  </dialog>
+
+  <dialog id="viewer">
+    <button id="viewer-close" type="button" class="viewer-close">閉じる</button>
+    <img id="viewer-img" alt="">
+  </dialog>
 
   <div id="toast" role="status" hidden></div>
 </body>

@@ -11,7 +11,7 @@ import { createFakeGitHub } from './fake-github.mjs';
 
 const ME = 'corgi-dog-dog';
 const HER = 'kanojo-test';
-const cfg = { ...CONFIG, users: [{ login: ME, color: CONFIG.users[0].color }, { login: HER, color: CONFIG.users[1].color }] };
+const cfg = { ...CONFIG, users: [{ ...CONFIG.users[0], login: ME }, { ...CONFIG.users[1], login: HER }] };
 const photos = process.argv.slice(2).map((p) => new Uint8Array(readFileSync(p)));
 
 const fake = createFakeGitHub({ tokens: { preview: ME, her: HER } });

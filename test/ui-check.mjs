@@ -63,44 +63,119 @@ try {
     };
   })()`);
   console.log(JSON.stringify(result, null, 2));
-  // Issue の番号のリンクと、下書きの画面
+  // 押せる範囲が 44px に満たないもの
+  const small = async () => evaluate(`[...document.querySelectorAll('button, a, label.button, input, select, textarea')]
+    .filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden]'))
+    .filter((e) => !e.closest('dialog') || e.closest('dialog[open]'))
+    .map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.className || e.tagName, (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 10), Math.round(r.width), Math.round(r.height)]; })
+    .filter(([, , w, h]) => w < 44 || h < 44)`);
+  const problems = [];
+  const checkSmall = async (where) => {
+    const s = await small();
+    if (s.length) problems.push(`${where}：44px未満 ${JSON.stringify(s)}`);
+  };
+  await checkSmall('タイムライン');
+
+  // その他のメニューから下書きの画面へ
   const issueCheck = await evaluate(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const links = [...document.querySelectorAll('.issues a')].map((a) => a.textContent + ' ' + a.href);
     const row = [...document.querySelectorAll('.row')].find((r) => r.querySelector('.body')?.textContent.startsWith('朝ごはん'));
-    [...row.querySelectorAll('button')].find((b) => b.textContent === 'Issueにする').click();
+    const visibleButtons = [...row.querySelectorAll('.actions button')].map((b) => b.getAttribute('aria-label') || b.textContent);
+    row.querySelector('.more').click();
+    const menuMine = [...document.querySelectorAll('#menu button')].filter((b) => !b.closest('[hidden]')).map((b) => b.textContent + (b.classList.contains('danger') ? '(赤)' : ''));
+    document.getElementById('menu-issue').click();
     const chooseShown = !document.getElementById('issue-choose').hidden;
+    const chooseBar = document.getElementById('issue-title-bar').textContent;
     document.querySelector('#issue-choose [data-kind="ベター"]').click();
-    const draft = { bar: document.getElementById('issue-title-bar').textContent, title: document.getElementById('issue-title').value, summary: document.getElementById('issue-summary').value, task: !document.getElementById('issue-task-fields').hidden };
+    const draft = { bar: document.getElementById('issue-title-bar').textContent, send: document.getElementById('issue-send').textContent, title: document.getElementById('issue-title').value, summary: document.getElementById('issue-summary').value };
     document.getElementById('issue-send').click();
     await sleep(500);
     const err = document.getElementById('issue-error').textContent;
     document.getElementById('issue').close();
-    [...row.querySelectorAll('button')].find((b) => b.textContent === 'インシデントにする').click();
-    const inc = { bar: document.getElementById('issue-title-bar').textContent, time: document.getElementById('issue-original-time').value, incident: !document.getElementById('issue-incident-fields').hidden, severities: [...document.querySelectorAll('#issue-severity option')].map((o) => o.textContent) };
+    const other = [...document.querySelectorAll('.row')].find((r) => r.querySelector('.author')?.textContent === 'kanojo-test' && r.querySelector('.body'));
+    other.querySelector('.more').click();
+    const menuOther = [...document.querySelectorAll('#menu button')].filter((b) => !b.closest('[hidden]')).map((b) => b.textContent);
+    document.getElementById('menu-incident').click();
+    const inc = { bar: document.getElementById('issue-title-bar').textContent, time: document.getElementById('issue-original-time').value, severities: [...document.querySelectorAll('#issue-severity option')].map((o) => o.textContent) };
     document.getElementById('issue').close();
-    return { links, chooseShown, draft, errorWhenPostFails: err, inc };
+    return { links, visibleButtons, menuMine, menuOther, chooseShown, chooseBar, draft, errorWhenPostFails: err, inc };
   })()`);
   console.log(JSON.stringify(issueCheck, null, 2));
+
+  // 書く画面：書きかけで閉じると確かめる
+  const composeCheck = await evaluate(`(async () => {
+    const asked = [];
+    const orig = window.confirm;
+    window.confirm = (m) => { asked.push(m); return false; };
+    document.getElementById('new-post').click();
+    const bar = [...document.querySelectorAll('#compose .sheet-bar > *')].map((e) => e.getAttribute('aria-label') || e.textContent);
+    document.getElementById('compose-cancel').click();
+    const closedEmpty = !document.getElementById('compose').open;
+    document.getElementById('new-post').click();
+    document.getElementById('compose-body').value = '書きかけ';
+    document.getElementById('compose-cancel').click();
+    const keptOpen = document.getElementById('compose').open;
+    window.confirm = () => true;
+    document.getElementById('compose-cancel').click();
+    const closedAfterOk = !document.getElementById('compose').open;
+    const replyBtn = [...document.querySelectorAll('.actions button')].find((b) => b.textContent === '返信');
+    replyBtn.click();
+    const reply = { title: document.getElementById('compose-title').textContent, send: document.getElementById('compose-send').textContent };
+    document.getElementById('compose-body').value = 'x';
+    window.confirm = (m) => { asked.push(m); return true; };
+    document.getElementById('compose-cancel').click();
+    window.confirm = orig;
+    return { bar, closedEmpty, keptOpen, closedAfterOk, reply, asked };
+  })()`);
+  console.log(JSON.stringify(composeCheck, null, 2));
+
   // 一番下までスクロールして続きを読む
   await evaluate('window.scrollTo(0, document.body.scrollHeight)');
   await sleep(1500);
   console.log('スクロール後のスレッド数', await evaluate('document.querySelectorAll("#timeline .thread").length'));
+
+  // 読めないとき：一覧の場所に理由と「やり直す」
+  const failCheck = await evaluate(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.__fail = true;
+    window.scrollTo(0, 0);
+    document.getElementById('refresh').click();
+    await sleep(500);
+    const shown = { listError: !document.getElementById('list-error').hidden, message: document.getElementById('list-error-message').textContent, empty: !document.getElementById('empty').hidden, retry: document.getElementById('list-error-retry').textContent };
+    window.__fail = false;
+    document.getElementById('list-error-retry').click();
+    await sleep(800);
+    shown.afterRetry = { listError: !document.getElementById('list-error').hidden, threads: document.querySelectorAll('#timeline .thread').length };
+    return shown;
+  })()`);
+  console.log(JSON.stringify(failCheck, null, 2));
+  if (!failCheck.listError || failCheck.empty || failCheck.afterRetry.listError) problems.push('読めないときの表示');
+
+  if (issueCheck.visibleButtons.join() !== '返信,その他') problems.push('行のボタン');
+  if (!composeCheck.keptOpen || !composeCheck.closedEmpty || composeCheck.asked.length !== 2) problems.push('書きかけの確認');
+
   if (shot) {
     await evaluate('window.scrollTo(0, 0)');
     await sleep(300);
     const s = await send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(shot, Buffer.from(s.result.data, 'base64'));
     console.log('スクリーンショット', shot);
-    // 書く画面も撮る
-    await evaluate("document.getElementById('new-post').click()");
-    await sleep(300);
-    const r = await evaluate("(() => { const b = document.getElementById('compose').getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; })()");
-    const c = await send('Page.captureScreenshot', { format: 'png', clip: { ...r, scale: 1 } });
-    const composeShot = shot.replace(/\.png$/, '-compose.png');
-    writeFileSync(composeShot, Buffer.from(c.result.data, 'base64'));
-    console.log('スクリーンショット', composeShot);
   }
+  // 開いた画面ごとの押せる範囲
+  for (const [name, open] of [
+    ['書く画面', "document.getElementById('new-post').click()"],
+    ['その他', "document.querySelector('.row .more').click()"],
+    ['下書き', "document.querySelector('.row .more').click(); document.getElementById('menu-incident').click()"],
+    ['写真の拡大', "document.querySelector('.photo').click()"],
+  ]) {
+    await evaluate(open);
+    await sleep(300);
+    await checkSmall(name);
+    await evaluate("for (const d of document.querySelectorAll('dialog[open]')) d.close()");
+  }
+  console.log(problems.length ? `問題：\n${problems.join('\n')}` : '問題なし');
+  if (problems.length) process.exitCode = 1;
   ws.close();
 } finally {
   proc.kill();

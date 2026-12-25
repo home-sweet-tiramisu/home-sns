@@ -87,9 +87,9 @@ export async function commitChanges(gh, { branch }, changes, message, { maxRetry
 // replyTo は返信先のエントリ（{ id, rootId }）。記事なら null。
 export async function publish(gh, cfg, { login, body, photos = [], replyTo = null, now = new Date() }) {
   const max = cfg.photo.maxCount;
-  if (photos.length > max) throw new Error(`写真は${max}枚までです`);
+  if (photos.length > max) throw new Error(`写真は${max}枚までです。`);
   const text = (body ?? '').trim();
-  if (!text && photos.length === 0) throw new Error('本文か写真を入れてください');
+  if (!text && photos.length === 0) throw new Error('本文か写真を入れてください。');
 
   const id = makeId(now, login, cfg.utcOffsetMinutes);
   const folder = `${cfg.repo.dir}/${monthOfId(id)}`;
@@ -115,8 +115,8 @@ export async function publish(gh, cfg, { login, body, photos = [], replyTo = nul
 // 自分の記事か返信を消す。写真も同じコミットで消す。
 // target は listFiles の files の1つ（kind が post か reply）。entry は中身を読んだもの（写真の一覧）。省略可。
 export async function remove(gh, cfg, { login, target, files, entry = null }) {
-  if (!target || (target.kind !== 'post' && target.kind !== 'reply')) throw new Error('消せるのは記事と返信だけです');
-  if (target.author.toLowerCase() !== String(login).toLowerCase()) throw new Error('相手の記事と返信は消せません');
+  if (!target || (target.kind !== 'post' && target.kind !== 'reply')) throw new Error('消せるのは記事と返信だけです。');
+  if (target.author.toLowerCase() !== String(login).toLowerCase()) throw new Error('相手の記事と返信は消せません。');
   const paths = new Set([target.path]);
   // 写真はファイル名の ID で探す。中身の写真の一覧も合わせる
   for (const f of files) {
@@ -138,9 +138,9 @@ export async function remove(gh, cfg, { login, target, files, entry = null }) {
 // 相手の記事・返信でもよい。書き足しは1つのコミットにする。
 // target は listFiles の files の1つ。draft は issues.js の draftFor の形を直したもの。
 export async function createIssueFrom(gh, cfg, { target, draft }) {
-  if (!target || (target.kind !== 'post' && target.kind !== 'reply')) throw new Error('Issueにできるのは記事と返信だけです');
+  if (!target || (target.kind !== 'post' && target.kind !== 'reply')) throw new Error('Issueを作成できるのは記事と返信だけです。');
   const title = (draft.title || '').trim();
-  if (!title) throw new Error('タイトルを入れてください');
+  if (!title) throw new Error('タイトルを入れてください。');
   const issue = await gh.createIssue(title, buildIssueBody(draft), [labelFor(draft.kind)]);
   const number = issue.number;
   try {
@@ -155,7 +155,7 @@ export async function createIssueFrom(gh, cfg, { target, draft }) {
     );
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) {
-      const err = new Error(`Issue #${number} は立てましたが、元の記事が消されていたので番号を書き足せませんでした`);
+      const err = new Error(`Issue #${number}は作成しましたが、元の記事が消されていたため、番号を書き足せませんでした。`);
       err.issueNumber = number;
       throw err;
     }

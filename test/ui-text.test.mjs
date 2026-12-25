@@ -1,0 +1,118 @@
+// 画面の文言・色・字の大きさの決まりを、ファイルを読んで確かめる
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { CONFIG } from '../config.js';
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const css = read('styles.css');
+const html = read('index.html');
+const js = ['src/app.js', 'src/repo.js', 'src/github.js', 'src/issues.js', 'src/image.js'].map((p) => [p, read(p)]);
+
+// ---- 色 ----
+
+function vars(block) {
+  const out = {};
+  for (const m of block.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)) out[m[1]] = m[2];
+  return out;
+}
+const light = vars(css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {'))));
+const darkStart = css.indexOf('@media (prefers-color-scheme: dark)');
+const dark = vars(css.slice(darkStart, css.indexOf('}\n}', darkStart)));
+
+function lum(hex) {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+const ratio = (a, b) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+
+test('字の色は、昼も夜も、どの地の色の上でも 4.5:1 以上', () => {
+  for (const [name, v, users] of [
+    ['昼', light, CONFIG.users.map((u) => u.color)],
+    ['夜', dark, CONFIG.users.map((u) => u.darkColor)],
+  ]) {
+    const grounds = { bg: v.bg, surface: v.surface, 'btn-bg': v['btn-bg'], 'deleted-bg': v['deleted-bg'], ...Object.fromEntries(users.map((c, i) => [`user${i}`, c])) };
+    for (const fg of ['fg', 'muted', 'danger', 'link']) {
+      for (const [g, gc] of Object.entries(grounds)) {
+        const r = ratio(v[fg], gc);
+        assert.ok(r >= 4.5, `${name}：--${fg} ${v[fg]} が ${g} ${gc} の上で ${r.toFixed(2)}:1`);
+      }
+    }
+    assert.ok(ratio(v['on-accent'], v.accent) >= 4.5, `${name}：主ボタンの字`);
+    assert.ok(ratio(v.bg, v.fg) >= 4.5, `${name}：書くボタンとトースト`);
+  }
+});
+
+test('夜でも2人の地の色は見分けられ、どちらも夜の地とも違う', () => {
+  const [a, b] = CONFIG.users.map((u) => u.darkColor);
+  assert.ok(a && b && a !== b);
+  const hue = (hex) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return g > bl ? 'green' : 'blue';
+  };
+  assert.equal(hue(a), 'green');
+  assert.equal(hue(b), 'blue');
+});
+
+// ---- 字の大きさ ----
+
+test('根の字の大きさは -apple-system-body で、ほかの字の大きさは rem で書く', () => {
+  assert.match(css, /html \{[^}]*font: -apple-system-body;/);
+  const px = [...css.matchAll(/font-size:\s*([0-9.]+)px/g)].map((m) => m[0]);
+  assert.deepEqual(px, []);
+  assert.match(css, /body \{[^}]*font-size: 1rem;/, '本文は 1rem = 17pt 相当');
+});
+
+test('押せるものの最小の大きさは 44px', () => {
+  assert.match(css, /--tap: 44px;/);
+  assert.match(css, /button, \.button \{[^}]*min-height: var\(--tap\);[^}]*min-width: var\(--tap\);/);
+  assert.match(css, /\.thumb button \{[^}]*width: var\(--tap\); height: var\(--tap\);/);
+});
+
+// ---- 文言 ----
+
+test('ボタンの見える名前と読み上げ用の名前がそろっている', () => {
+  for (const m of html.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)) {
+    const label = /aria-label="([^"]*)"/.exec(m[1])?.[1];
+    const text = m[2].replace(/<[^>]+>/g, '').trim();
+    if (!label) {
+      assert.ok(text, `名前のないボタン：${m[0]}`);
+      continue;
+    }
+    // 見える名前が記号だけのときに限り、読み上げ用の名前を付ける
+    assert.match(text, /^[×…]$/, `見える名前「${text}」と読み上げ用の名前「${label}」が違う`);
+  }
+  assert.doesNotMatch(html, /aria-label="新しい記事"|aria-label="トークンを貼り直す"/);
+});
+
+test('文言の決まり', () => {
+  const all = html + js.map(([, s]) => s).join('\n');
+  // 画面に出る文字列だけを取り出す（注釈は除く）
+  const shown = [...all.replace(/^\s*\/\/.*$/gm, '').replace(/<!--[\s\S]*?-->/g, '').matchAll(/'[^'\n]*'|`[^`\n]*`|>[^<\n]+</g)].map((m) => m[0]);
+  // 三点の記号は「…」にそろえる
+  for (const s of shown) assert.doesNotMatch(s, /[ぁ-んァ-ヶ一-龠]\.\.\./, s);
+  const shownText = shown.join('\n');
+  for (const s of ['保存する', '返信する', '立てる', 'どれにしますか', '写真を足す', '>設定<', '選ばない', 'Issueにする', 'インシデントにする']) assert.ok(!shownText.includes(s), `古い文言：${s}`);
+  for (const s of ['>保存<', 'トークンの作り方', '>トークン', 'ひな形を選んでください', '>作成<', 'issue化', 'インシデント化', '>投稿<', '写真を添付', '>閉じる<', 'aria-label="閉じる"', "'aria-label': 'その他'"]) {
+    assert.ok(all.includes(s), `ない文言：${s}`);
+  }
+  const app = js.find(([p]) => p === 'src/app.js')[1];
+  for (const s of ["'記事の投稿'", "'Issueの作成'", '`Issueの作成：${kind}`', "'インシデントの作成'", "'返信' : '投稿'", '書きかけの${what}を破棄しますか？']) assert.ok(app.includes(s), s);
+  // 要件で決めた文言は変えない
+  assert.equal(CONFIG.deletedText, '元の記事は消されました');
+});
+
+test('エラーとトーストの文は句点で終える', () => {
+  for (const [p, s] of js) {
+    for (const m of s.matchAll(/(?:new (?:Error|ApiError)\((?:res\.status, )?|toast\(|super\(|message = )(['`])([^'`]*)\1/g)) {
+      if (m[2]) assert.match(m[2], /[。）]$/, `${p}：${m[2]}`);
+    }
+    for (const m of s.matchAll(/textContent = (['`])([^'`]*)\1/g)) {
+      if (/[ぁ-ん]/.test(m[2]) && /(さい|せん|した|です)$/.test(m[2].replace(/[。]$/, ''))) assert.match(m[2], /。$/, `${p}：${m[2]}`);
+    }
+  }
+});
