@@ -7,6 +7,8 @@
 // YYYY-MM はその記事・返信を書いた月。返信は元の記事と別の月のフォルダに入ることがある。
 // GitHub のアカウント名には英数字とハイフンしか使えないので、区切りの _ と混ざらない。
 
+import { REACTION_FOLDER, emojiFromCode } from './reactions.js';
+
 const ID_RE = '(\\d{4}-\\d{2}-\\d{2})_(\\d{6})_([A-Za-z0-9-]+)';
 const POST_RE = new RegExp(`^${ID_RE}\\.md$`);
 const REPLY_RE = new RegExp(`^${ID_RE}_返信_${ID_RE}\\.md$`);
@@ -102,6 +104,14 @@ export function classifyPath(path, dir) {
   if (slash < 0) return null;
   const folder = rest.slice(0, slash);
   const name = rest.slice(slash + 1);
+  if (folder === REACTION_FOLDER) {
+    // リアクション/<記事か返信のID>/<アカウント名>_<絵文字の符号>.json
+    const m = new RegExp(`^${ID_RE}/([A-Za-z0-9-]+)_([0-9a-f]+(?:-[0-9a-f]+)*)\\.json$`).exec(name);
+    if (!m) return null;
+    const emoji = emojiFromCode(m[5]);
+    if (!emoji) return null;
+    return { kind: 'reaction', path, folder, name, entryId: `${m[1]}_${m[2]}_${m[3]}`, author: m[4], emoji };
+  }
   if (name.includes('/')) return null;
   if (folder === ICON_FOLDER) {
     const m = /^([A-Za-z0-9-]+)\.jpg$/.exec(name);

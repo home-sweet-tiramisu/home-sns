@@ -261,6 +261,39 @@ try {
   console.log('issue のタブで読めないとき', JSON.stringify(issueFail));
   if (!issueFail.shown || !issueFail.back) problems.push('issue のタブの読めないときの表示');
 
+  // リアクション：行のボタンか長押しで選ぶ並びが出る。付いたものは絵文字と人数と付けた人
+  const reactCheck = await evaluate(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.scrollTo(0, 0); await sleep(100);
+    const row = [...document.querySelectorAll('#timeline .row')].find((r) => r.querySelector('.body')?.textContent.startsWith('朝ごはん'));
+    const chips = [...row.querySelectorAll('.reaction')].map((c) => c.querySelector('.reaction-emoji').textContent + c.querySelector('.reaction-count').textContent + ':' + c.getAttribute('aria-pressed') + ':' + [...c.querySelectorAll('img')].map((i) => i.alt).join('+'));
+    row.querySelector('.react-open').click(); await sleep(200);
+    const open = document.getElementById('react-picker').open;
+    const choices = [...document.querySelectorAll('#react-quick button')].map((b) => b.getAttribute('aria-label') || b.textContent);
+    const pressed = [...document.querySelectorAll('#react-quick .react-choice[aria-pressed="true"]')].map((b) => b.textContent);
+    document.querySelector('#react-quick .react-more').click(); await sleep(100);
+    const input = document.getElementById('react-input');
+    const inputShown = !input.hidden;
+    input.value = 'あ'; input.dispatchEvent(new Event('input'));
+    const rejected = input.value === '' && document.getElementById('react-picker').open;
+    document.getElementById('react-picker').close();
+    // 長押し
+    const t = (y) => new Touch({ identifier: 9, target: row.querySelector('.body'), clientX: 100, clientY: y });
+    row.querySelector('.body').dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(300)], changedTouches: [t(300)] }));
+    await sleep(650);
+    const longPress = document.getElementById('react-picker').open;
+    row.querySelector('.body').dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t(300)] }));
+    // 選ぶ：まねの GitHub は書き込みに 500 を返すので、付けられずにエラーが出る（本物には送らない）
+    document.querySelector('#react-quick .react-choice').click(); await sleep(600);
+    const toast = document.getElementById('toast').textContent;
+    document.getElementById('toast').hidden = true;
+    return { chips, open, choices, pressed, inputShown, rejected, longPress, toast };
+  })()`);
+  console.log('リアクション', JSON.stringify(reactCheck));
+  if (!reactCheck.open || reactCheck.choices.join() !== '👍,❤️,😮,🎊,ほかの絵文字' || !reactCheck.rejected || !reactCheck.longPress) problems.push('リアクションの選び方');
+  if (!reactCheck.chips.length || !reactCheck.chips[0].startsWith('❤️2:true')) problems.push('リアクションの印');
+  await checkSmall('リアクションの並び');
+
   // 一番下までスクロールして続きを読む
   await evaluate('window.scrollTo(0, document.body.scrollHeight)');
   await sleep(1500);

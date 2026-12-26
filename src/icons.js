@@ -29,6 +29,10 @@ const SHAPES = {
   incident: path('M10.3 4.3L3 17a2 2 0 0 0 1.7 3h14.6a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z') + path('M12 9.5v4.2M12 16.8v.1'),
   // person.crop.circle（アイコンを変更）
   person: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10" r="3"/>' + path('M6.3 18.2a6.5 6.5 0 0 1 11.4 0'),
+  // face.smiling（リアクション）
+  smile: '<circle cx="12" cy="12" r="8.5"/><circle cx="9.2" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10" r="1" fill="currentColor" stroke="none"/>' + path('M8.5 14a4.2 4.2 0 0 0 7 0'),
+  // plus（ほかの絵文字）
+  plus: path('M12 5v14M5 12h14'),
   // key（トークンを変更）
   key: '<circle cx="8" cy="15" r="3.8"/>' + path('M10.8 12.3L19 4.2M16 7.2l2.3 2.3M14 9.2l1.8 1.8'),
 };

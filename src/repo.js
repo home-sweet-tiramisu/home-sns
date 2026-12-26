@@ -3,6 +3,7 @@
 
 import { ApiError, ConflictError, base64ToText, bytesToBase64, textToBase64 } from './github.js';
 import { appendIssueToText, buildIssueBody, labelFor } from './issues.js';
+import { reactionChanges } from './reactions.js';
 import {
   classifyPath,
   iconPath,
@@ -129,6 +130,8 @@ export async function remove(gh, cfg, { login, target, files, entry = null }) {
       if (files.some((f) => f.path === path)) paths.add(path);
     }
   }
+  // その記事か返信に付いたリアクションも、同じコミットで消す
+  for (const f of files) if (f.kind === 'reaction' && f.entryId === target.id) paths.add(f.path);
   const changes = [...paths].map((path) => ({ path, delete: true }));
   const kind = target.kind === 'reply' ? '返信' : '記事';
   const res = await commitChanges(gh, cfg.repo, changes, `${kind}を消す：${target.id}`);
@@ -171,4 +174,15 @@ export async function setIcon(gh, cfg, { login, jpeg }) {
   if (!login) throw new Error('アカウント名がありません。');
   const path = iconPath(cfg.repo.dir, login);
   return commitChanges(gh, cfg.repo, [{ path, base64: bytesToBase64(jpeg) }], `アイコン：${login}`);
+}
+
+// 自分のリアクションを付ける・付け替える・外す。1つのコミットにする。
+// 中身は人が読むためのもので、アプリはファイル名だけを見る
+export async function react(gh, cfg, { login, entryId, emoji, files, now = new Date() }) {
+  if (!login) throw new Error('アカウント名がありません。');
+  const { changes, removing } = reactionChanges(files, { dir: cfg.repo.dir, entryId, login, emoji });
+  const body = JSON.stringify({ 投稿者: login, 絵文字: emoji, 日時: now.toISOString() }, null, 2) + '\n';
+  const list = changes.map((c) => (c.delete ? c : { path: c.path, base64: textToBase64(body) }));
+  const res = await commitChanges(gh, cfg.repo, list, `リアクション：${entryId}`);
+  return { ...res, removing, changes: list.map((c) => ({ path: c.path, delete: !!c.delete })) };
 }

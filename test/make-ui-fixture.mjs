@@ -7,7 +7,7 @@ import { CONFIG } from '../config.js';
 import { createGitHub } from '../src/github.js';
 import { draftFor } from '../src/issues.js';
 import { listOpenIssues } from '../src/issuelist.js';
-import { createIssueFrom, listFiles, publish, remove } from '../src/repo.js';
+import { createIssueFrom, listFiles, publish, react, remove } from '../src/repo.js';
 import { createFakeGitHub } from './fake-github.mjs';
 
 const ME = 'corgi-dog-dog';
@@ -38,6 +38,13 @@ await remove(me, cfg, { login: ME, target: files.find((f) => f.id === c.id && f.
 for (let i = 0; i < 40; i++) await publish(i % 2 ? her : me, cfg, { login: i % 2 ? HER : ME, body: `古い記事 ${i}`, now: new Date(Date.UTC(2026, 10, 1 + (i % 28), i % 24, 0, 0)) });
 
 // GET の答えを集める
+// リアクション：記事に2人、返信に1人
+{
+  const fs = (await listFiles(me, cfg.repo)).files;
+  await react(her, cfg, { login: HER, entryId: a.id, emoji: '❤️', files: fs });
+  await react(me, cfg, { login: ME, entryId: a.id, emoji: '❤️', files: (await listFiles(me, cfg.repo)).files });
+  await react(me, cfg, { login: ME, entryId: r1.id, emoji: '🎊', files: (await listFiles(me, cfg.repo)).files });
+}
 const out = {};
 const record = async (path, accept) => {
   const res = await fake.fetch(`https://api.github.com${path}`, { headers: { Authorization: 'Bearer preview', Accept: accept } });

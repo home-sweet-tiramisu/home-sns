@@ -391,3 +391,23 @@ dialog::backdrop { background: var(--backdrop); }
 .issue-detail-links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; align-items: center; }
 .issue-detail-links a { min-height: var(--tap); display: inline-flex; align-items: center; }
 .row.flash { outline: 3px solid var(--accent); outline-offset: -3px; }
+
+/* リアクション：記事の下に、絵文字と人数と付けた人のアイコンを小さく並べる */
+.reactions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.reaction { min-height: var(--tap); padding: 0 8px; gap: 4px; border: 1px solid var(--line); border-radius: var(--radius-button); background: var(--btn-bg); font-size: 0.85rem; }
+.reaction[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.reaction-emoji { font-size: 1.1rem; line-height: 1; }
+.reaction-who { display: inline-flex; gap: 2px; }
+.reaction-who .avatar-wrap { padding: 0; box-shadow: none; }
+.reaction-who .avatar { width: 18px; height: 18px; }
+.row { -webkit-touch-callout: none; }
+
+/* リアクションを選ぶ並び：行の上に浮かせる */
+.react-picker { position: fixed; margin: 0 auto; left: 0; right: 0; width: max-content; max-width: calc(100% - 16px); padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-sheet); background: var(--surface); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); }
+.react-picker::backdrop { background: transparent; }
+.react-quick { display: flex; gap: 2px; align-items: center; }
+.react-choice { width: 48px; height: 48px; padding: 0; border: 0; background: transparent; font-size: 1.6rem; line-height: 1; }
+.react-choice[aria-pressed="true"] { background: var(--deleted-bg); }
+#react-input { display: block; width: 100%; margin-top: 4px; min-height: var(--tap); padding: 4px 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); text-align: center; }
+#react-input[hidden] { display: none; }
+.row-head .react-open + .more { margin-left: 0; }

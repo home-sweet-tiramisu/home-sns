@@ -10,8 +10,10 @@ import * as crop from './crop.js';
 import { exactTime, relativeTime } from './time.js';
 import { dateOfId, iconPath } from './names.js';
 import { INCIDENT, draftFor, issueUrl, parseIssueNumbers } from './issues.js';
-import { createIssueFrom, listFiles, publish, remove, setIcon } from './repo.js';
+import { createIssueFrom, listFiles, publish, react, remove, setIcon } from './repo.js';
 import { issueRow, issueSections, labelColor, listOpenIssues } from './issuelist.js';
+import { QUICK, firstEmoji, reactionsByEntry } from './reactions.js';
+import { classifyPath } from './names.js';
 import { buildThreads, page, replyRowIndex, threadRows, threadTextFiles } from './timeline.js';
 
 const TOKEN_KEY = 'home-sns-token';
@@ -34,6 +36,8 @@ const state = {
   tab: 'posts', // 上のタブ：posts・issue・incident
   scrollOf: { posts: 0, issue: 0, incident: 0 }, // タブを切り替えても位置を覚えておく
   issueLoaded: { issue: false, incident: false },
+  reactions: new Map(), // 記事か返信の ID → [{ emoji, authors }]
+  reacting: null, // リアクションを選んでいる記事か返信
 };
 
 // ---- 小さな道具 ----
@@ -144,6 +148,7 @@ async function refresh() {
     const { files } = await listFiles(state.gh, CONFIG.repo);
     state.files = files;
     state.filesByPath = new Map(files.map((f) => [f.path, f]));
+    state.reactions = reactionsByEntry(files);
     state.threads = buildThreads(files);
     state.offset = 0;
     $('#timeline').replaceChildren();
@@ -254,7 +259,9 @@ function renderRow(row, thread, canReply) {
   const mine = state.me && file.author.toLowerCase() === state.me.login.toLowerCase();
   // 「…」は、Xと同じくアイコンと時刻の並びの右端に置く
   const more = iconButton({ class: 'icon-button plain more', 'aria-label': 'その他', 'aria-haspopup': 'menu', onclick: () => openMenu(file, entry, mine) }, iconSvg('more'));
-  const head = el('header', { class: 'row-head' }, avatar(file.author), timeButton(file.id), more);
+  const smile = iconButton({ class: 'icon-button plain react-open', 'aria-label': 'リアクション', 'aria-haspopup': 'dialog', onclick: (ev) => openReactPicker(file, ev.currentTarget.closest('.row')) }, iconSvg('smile'));
+  smile.style.marginLeft = 'auto';
+  const head = el('header', { class: 'row-head' }, avatar(file.author), timeButton(file.id), smile, more);
   const parts = [head];
   if (entry?.body) parts.push(el('div', { class: 'body' }, entry.body));
   const photos = photoFilesOf(file, entry);
@@ -264,11 +271,16 @@ function renderRow(row, thread, canReply) {
   if (nums.length) {
     parts.push(el('div', { class: 'issues' }, nums.map((n) => el('a', { href: issueUrl(CONFIG.repo, n), target: '_blank', rel: 'noopener', 'aria-label': `Issue #${n}` }, `#${n}`))));
   }
+  // 付いたリアクション：絵文字と人数、付けた人のアイコン。押すと自分のものを付ける・外す
+  const rs = state.reactions.get(file.id) || [];
+  if (rs.length) parts.push(el('div', { class: 'reactions' }, rs.map((r) => renderReaction(file, r))));
   // 返信の矢印は、本文の下の操作の並びに左寄せで置く。返信できない行には並びを作らない
   if (canReply) {
     parts.push(el('div', { class: 'actions' }, iconButton({ class: 'icon-button plain reply', 'aria-label': '返信', onclick: () => openCompose({ id: file.id, rootId: thread.rootId, author: file.author }) }, iconSvg('reply'))));
   }
-  return el('div', { class: cls, style: userColorStyle(file.author), 'data-id': file.id }, parts);
+  const rowEl = el('div', { class: cls, style: userColorStyle(file.author), 'data-id': file.id }, parts);
+  wireLongPress(rowEl, () => openReactPicker(file, rowEl));
+  return rowEl;
 }
 
 function photoFilesOf(file, entry) {
@@ -619,6 +631,102 @@ function wireCropper() {
   });
 }
 
+// ---- リアクション ----
+
+function isMe(login) {
+  return state.me && login.toLowerCase() === state.me.login.toLowerCase();
+}
+
+function renderReaction(file, r) {
+  const mine = r.authors.some(isMe);
+  return el(
+    'button',
+    { type: 'button', class: 'reaction', 'aria-pressed': String(mine), onclick: () => doReact(file, r.emoji) },
+    el('span', { class: 'reaction-emoji' }, r.emoji),
+    el('span', { class: 'reaction-count' }, String(r.authors.length)),
+    el('span', { class: 'reaction-who' }, r.authors.map((a) => avatar(a))),
+  );
+}
+
+// 長押しでリアクションを選ぶ（iMessage・LINE と同じ）。動かしたら長押しにしない
+function wireLongPress(rowEl, fn) {
+  let timer = null;
+  let start = null;
+  const cancel = () => {
+    clearTimeout(timer);
+    timer = null;
+  };
+  rowEl.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || e.target.closest('button, a, input, textarea')) return;
+    start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    timer = setTimeout(() => {
+      timer = null;
+      fn();
+    }, 500);
+  }, { passive: true });
+  rowEl.addEventListener('touchmove', (e) => {
+    if (timer && Math.hypot(e.touches[0].clientX - start.x, e.touches[0].clientY - start.y) > 10) cancel();
+  }, { passive: true });
+  rowEl.addEventListener('touchend', cancel);
+  rowEl.addEventListener('touchcancel', cancel);
+  rowEl.addEventListener('contextmenu', (e) => {
+    if (e.target.closest('a')) return;
+    e.preventDefault();
+    fn();
+  });
+}
+
+function openReactPicker(file, rowEl) {
+  state.reacting = file;
+  const mineNow = (state.reactions.get(file.id) || []).find((r) => r.authors.some(isMe))?.emoji;
+  const quick = $('#react-quick');
+  quick.replaceChildren(
+    ...QUICK.map((e) => el('button', { type: 'button', class: 'react-choice', 'aria-pressed': String(e === mineNow), onclick: () => chooseReaction(e) }, e)),
+    iconButton({ class: 'icon-button plain react-more', 'aria-label': 'ほかの絵文字', onclick: showEmojiInput }, iconSvg('plus')),
+  );
+  $('#react-input').hidden = true;
+  $('#react-input').value = '';
+  const d = $('#react-picker');
+  d.showModal();
+  // 行の上に出す。上が狭ければ行の下に出す
+  const r = rowEl.getBoundingClientRect();
+  const h = d.getBoundingClientRect().height;
+  const topLimit = (parseFloat(getComputedStyle(document.querySelector('.top-cover')).height) || 0) + 8;
+  let top = r.top - h - 8;
+  if (top < topLimit) top = Math.min(r.bottom + 8, innerHeight - h - 8);
+  d.style.top = `${Math.max(topLimit, top)}px`;
+}
+
+function showEmojiInput() {
+  const input = $('#react-input');
+  input.hidden = false;
+  input.value = '';
+  input.focus();
+}
+
+function chooseReaction(emoji) {
+  const file = state.reacting;
+  $('#react-picker').close();
+  if (file) doReact(file, emoji);
+}
+
+async function doReact(file, emoji) {
+  try {
+    const res = await react(state.gh, CONFIG, { login: state.me.login, entryId: file.id, emoji, files: state.files });
+    // 一覧を読み直さずに、手元のファイルの一覧を直して、その記事のまとまりだけを描き直す
+    const gone = new Set(res.changes.filter((c) => c.delete).map((c) => c.path));
+    state.files = state.files.filter((f) => !gone.has(f.path));
+    for (const c of res.changes) if (!c.delete) state.files.push(classifyPath(c.path, CONFIG.repo.dir));
+    state.filesByPath = new Map(state.files.map((f) => [f.path, f]));
+    state.reactions = reactionsByEntry(state.files);
+    const thread = state.threads.find((t) => t.rootId === (file.rootId || file.id));
+    const old = document.querySelector(`#timeline .row[data-id="${file.id}"]`)?.closest('.thread');
+    if (thread && old) old.replaceWith(renderThread(thread));
+  } catch (e) {
+    handleError(e);
+  }
+}
+
 // ---- 上のタブ：記事・issue・インシデント ----
 
 function switchTab(tab) {
@@ -838,6 +946,15 @@ function wire() {
   for (const b of document.querySelectorAll('#tabs [role="tab"]')) b.addEventListener('click', () => switchTab(b.dataset.tab));
   for (const t of ['issue', 'incident']) $(`#view-${t} .retry`).addEventListener('click', () => loadIssueTab(t));
   $('#issue-detail-close').addEventListener('click', () => $('#issue-detail').close());
+  // リアクションの選び方：外を押したら閉じる。＋のあとは絵文字だけを受け付ける
+  $('#react-picker').addEventListener('click', (ev) => {
+    if (ev.target === $('#react-picker')) $('#react-picker').close();
+  });
+  $('#react-input').addEventListener('input', (ev) => {
+    const e = firstEmoji(ev.target.value);
+    if (e) chooseReaction(e);
+    else ev.target.value = '';
+  });
   $('#issue-form').addEventListener('submit', sendIssue);
   $('#issue-cancel').addEventListener('click', () => $('#issue').close());
   for (const b of document.querySelectorAll('#issue-choose button')) b.addEventListener('click', () => showIssueDraft(b.dataset.kind));
